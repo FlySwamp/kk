@@ -38,12 +38,12 @@ Ceux avec lesquels KK est utilisé et essayé. Ce sont des services publics, fai
 | Meteor | Vidéos | `https://meteorfortheweebs.midnightignite.me/manifest.json` |
 | WebStreamrMBG | Vidéos | `https://87d6a6ef6b58-webstreamrmbg.baby-beamup.club/manifest.json` |
 | Streailer | Bandes-annonces | `https://streailer.elfhosted.com/manifest.json` |
-| Sports Streams | Matchs en direct | `https://sports.highfly.to/manifest.json` |
 
-**À régler d'abord :** ouvre la page, choisis tes langues, puis copie le lien qu'elle te donne.
+**À régler d'abord :** ouvre la page, choisis tes options, puis copie le lien qu'elle te donne.
 
 | Addon | Sert à | Page |
 |---|---|---|
+| Sports Streams | Matchs en direct | https://sports.highfly.to/configure |
 | OpenSubtitles PRO | Sous-titres | https://opensubtitlesv3-pro.dexter21767.com/configure |
 | SubSense | Sous-titres | https://subsense.nepiraw.com/configure |
 | AIO Metadata | Plus de rangées sur l'accueil | https://aiometadata.elfhosted.com/configure |
