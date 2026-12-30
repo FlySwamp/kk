@@ -34,6 +34,8 @@ pub enum Finish {
     White,
     /// Out of focus, for what is behind words.
     Soft,
+    /// Only spots of colour: nothing in it is recognized.
+    Hidden,
     /// In one colour, from black to white.
     Tint(u32),
     /// Goes away towards the bottom: whole until `from`, gone at `to`, in hundredths of its height.
@@ -265,6 +267,10 @@ fn decode(bytes: &[u8], width: u32, finish: Finish) -> Result<Ready> {
     let picture = match finish {
         // Enough for something out of focus, and light.
         Finish::Soft => picture.thumbnail(320, 320).blur(9.),
+        Finish::Hidden => {
+            let spots = picture.resize_exact(12, 7, FilterType::Triangle).blur(1.1);
+            spots.resize_exact(256, 144, FilterType::CatmullRom)
+        }
         _ => picture,
     };
     let tones = tones_of(&picture);

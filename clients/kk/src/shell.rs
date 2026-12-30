@@ -52,6 +52,8 @@ pub enum Route {
     },
     /// Its movies, series and anime.
     Genre(&'static str),
+    /// Its movies, in order.
+    Saga(film_core::catalog::families::SagaName),
     List,
     Search,
     Title {
@@ -321,6 +323,7 @@ impl Shell {
             route,
             Route::Catalog { .. }
                 | Route::Genre(_)
+                | Route::Saga(_)
                 | Route::Settings(_)
                 | Route::Teams
                 | Route::Team(_)

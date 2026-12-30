@@ -555,6 +555,7 @@ fn details(answer: Answer, kind: &str, number: u32, language: &str, english: &[G
                 .vote_average
                 .filter(|_| answer.vote_count.is_some_and(|votes| votes > 0)),
             genres,
+            season_count: None,
         },
         tmdb_id: number,
         original_language: text(answer.original_language),

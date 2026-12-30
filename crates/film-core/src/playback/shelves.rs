@@ -262,6 +262,21 @@ fn arrange(
         }
     }
 
+    // A torrent that nobody is known to share most often never starts: it is only offered when there
+    // is nothing else.
+    let from_people = wish.torrent_room.is_some();
+    let silent = |source: &Source| {
+        let shared = source.seeders.is_some_and(|people| people > 0);
+        from_people && source.kind == SourceKind::Torrent && source.ready.is_none() && !shared
+    };
+    let alive = |c: &&Candidate| refusal(&c.source, wish).is_none() && !silent(&c.source);
+    let some_alive = kept.iter().any(|candidate| alive(&candidate));
+    let problem = |source: &Source| {
+        // The one being played answers for itself.
+        let nobody = some_alive && silent(source) && named != Some(&source.id);
+        refusal(source, wish).or(nobody.then_some(Code::NobodyShares))
+    };
+
     let ranked = rank(&kept, wish, &HashSet::new());
     let order: HashMap<usize, usize> = ranked
         .iter()
@@ -294,7 +309,7 @@ fn arrange(
             filename: source.filename.clone().or_else(|| first_line(source)),
             recommended: recommended == Some(n),
             last_used: wish.last_source.as_ref() == Some(&source.id),
-            problem: refusal(source, wish),
+            problem: problem(source),
         };
         let shelf = shelf_of(release);
         // Below HD, colors do not make a shelf.
@@ -612,6 +627,31 @@ mod tests {
             found.shelves[0].sources[0].id, named,
             "the one being played"
         );
+    }
+
+    #[test]
+    fn a_torrent_that_nobody_is_known_to_share_is_the_last_resort() {
+        let wish = Wish {
+            torrent_room: Some(u64::MAX),
+            ..wish()
+        };
+        let of = |people: [Option<u32>; 2]| {
+            let mut two = many();
+            two.truncate(2);
+            for (candidate, seeders) in two.iter_mut().zip(people) {
+                (candidate.source.ready, candidate.source.seeders) = (None, seeders);
+            }
+            let found = arrange(two, &wish, None, None);
+            let rows = found.shelves.into_iter().flat_map(|shelf| shelf.sources);
+            let mut rows: Vec<_> = rows.map(|row| (row.id, row.problem)).collect();
+            rows.sort_by(|a, b| a.0.cmp(&b.0));
+            [rows[0].1, rows[1].1]
+        };
+        let nobody = Some(Code::NobodyShares);
+        assert_eq!(of([Some(40), None]), [None, nobody]);
+        assert_eq!(of([Some(40), Some(0)]), [None, nobody]);
+        // Nothing better: they are worth a try.
+        assert_eq!(of([None, None]), [None, None]);
     }
 
     #[test]

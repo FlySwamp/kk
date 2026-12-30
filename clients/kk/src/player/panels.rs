@@ -741,7 +741,7 @@ impl Player {
             Some(on) => {
                 let this = this.clone();
                 let switch = Switch::new("hdr", "HDR", on, move |_, window, cx| {
-                    let _ = this.update(cx, |this, cx| this.toggle_hdr(window, cx));
+                    let _ = this.update(cx, |this, cx| this.choose_hdr(window, cx));
                 });
                 let does = match self.hdr {
                     true => "This video is HDR",
@@ -1081,7 +1081,7 @@ impl Player {
         let still = episode.thumbnail.as_deref();
         // What was not watched may say too much.
         let hide = prefs(cx).on(prefs::HIDE_UNSEEN) && !here && !self.seen.contains(&video);
-        let finish = if hide { Finish::Soft } else { Finish::Plain };
+        let finish = if hide { Finish::Hidden } else { Finish::Plain };
         let still = still.and_then(|url| finished(url, pts(128., window), finish, window, cx));
         let note = match here {
             true => "Playing".to_owned(),

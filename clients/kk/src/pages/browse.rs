@@ -1,7 +1,10 @@
 //! Everything the addons hold: all the rows of movies, of series or of anime, one catalog to its
 //! end, and one genre.
 
+use std::sync::Arc;
+
 use film_core::catalog::content::{self, Page, Title};
+use film_core::catalog::families::SagaName;
 use film_core::error::{Error, Result};
 use film_core::events::Event;
 use gpui_kit::prelude::FluentBuilder;
@@ -10,6 +13,7 @@ use gpui_kit::*;
 use crate::engine::{Loaded, ask, on_change};
 use crate::glass::Choices;
 use crate::look;
+use crate::pages::saga;
 use crate::pictures::{Finish, finished};
 use crate::shell::{self, Route};
 use crate::ui::{self, Card, EDGE, Grid, Hover, Line, NearEnd, Scroll, Shelf, TOP, pt, pts};
@@ -156,8 +160,11 @@ pub struct Browse {
     kind: &'static str,
     catalogs: Loaded<Vec<content::Catalog>>,
     rows: Vec<Lane>,
+    /// Only among the movies.
+    sagas: Arc<Vec<SagaName>>,
     scroll: Entity<Scroll>,
     asking: Task<()>,
+    asking_sagas: Task<()>,
     _changes: Subscription,
 }
 
@@ -179,11 +186,20 @@ impl Browse {
             kind,
             catalogs: Loaded::Waiting,
             rows: Vec::new(),
+            sagas: Arc::default(),
             scroll: cx.new(|_| Scroll::default()),
             asking: Task::ready(()),
+            asking_sagas: Task::ready(()),
             _changes: changes,
         };
         browse.load(cx);
+        if kind == "movie" {
+            browse.asking_sagas = ask(
+                cx,
+                |core| async move { core.sagas().await },
+                |this, sagas, _| this.sagas = sagas.unwrap_or_default(),
+            );
+        }
         browse
     }
 
@@ -306,6 +322,8 @@ impl Render for Browse {
         let mut at = 0.;
         let mut shown = Vec::new();
         let mut wanted = Vec::new();
+        // After the first row, once they are known.
+        let mut sagas = None;
         for (n, lane) in self.rows.iter().enumerate() {
             let height = match &lane.titles {
                 Loaded::Ready(shelf) if shelf.cards.is_empty() => continue,
@@ -321,6 +339,10 @@ impl Render for Browse {
                 }
             }
             at += height;
+            if sagas.is_none() && !self.sagas.is_empty() {
+                sagas = Some(at);
+                at += saga::row_height(cx);
+            }
         }
         for n in wanted {
             self.load_row(n, cx);
@@ -336,6 +358,10 @@ impl Render for Browse {
                 row.absolute().top(pt(at)).left_0()
             })
             .collect();
+        let sagas = sagas.map(|at| {
+            let row = saga::row(&self.sagas, window, cx);
+            row.absolute().top(pt(at)).left_0()
+        });
         let browse = cx.weak_entity();
         let again = move |_: &mut Window, cx: &mut App| {
             let _ = browse.update(cx, |this, cx| this.load(cx));
@@ -351,7 +377,8 @@ impl Render for Browse {
                 .flex_none()
                 .w_full()
                 .h(pt(at))
-                .children(rows),
+                .children(rows)
+                .children(sagas),
         };
         div()
             .size_full()

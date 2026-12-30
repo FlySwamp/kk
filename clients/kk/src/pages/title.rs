@@ -47,6 +47,8 @@ pub struct TitlePage {
     state: Option<TitleState>,
     more: Option<More>,
     similar: Option<Shelf>,
+    /// The movies that go with it.
+    saga: Option<Shelf>,
     /// The episode the buttons are about. The one to watch next until the user picks another.
     picked: Option<String>,
     season: Option<u32>,
@@ -59,7 +61,7 @@ pub struct TitlePage {
     opening: SpringState,
     clock: Clock,
     closing: bool,
-    asking: [Task<()>; 3],
+    asking: [Task<()>; 4],
     hunting: Task<()>,
     /// The video already looked for.
     ready_for: Option<String>,
@@ -110,6 +112,7 @@ impl TitlePage {
             state: None,
             more: None,
             similar: None,
+            saga: None,
             picked: None,
             season: None,
             versions: None,
@@ -121,7 +124,7 @@ impl TitlePage {
             opening: still(0.),
             clock: Clock::default(),
             closing: false,
-            asking: [Task::ready(()), Task::ready(()), Task::ready(())],
+            asking: std::array::from_fn(|_| Task::ready(())),
             hunting: Task::ready(()),
             ready_for: None,
             _changes: changes,
@@ -184,6 +187,25 @@ impl TitlePage {
                     this.similar = Some(Shelf::new(id, "More like this", cards, None));
                 }
                 this.more = Some(more);
+            },
+        );
+        let (kind, id) = (self.kind.clone(), self.id.clone());
+        self.asking[3] = ask(
+            cx,
+            |core| async move { core.saga(&kind, &id).await },
+            |this, saga, _| {
+                let Ok(Some(saga)) = saga else { return };
+                let movies = saga.titles.iter().filter(|t| t.r#type == "movie");
+                let name = match this.kind == "series" {
+                    true => saga.name,
+                    false => format!("{} · {}", saga.name, words::movies(movies.count())),
+                };
+                let cards = saga.titles.into_iter().map(|title| Card {
+                    note: (title.id == this.id).then(|| "This one".to_owned()),
+                    ..Card::from(title)
+                });
+                let id = format!("saga-{}", this.id);
+                this.saga = Some(Shelf::new(id, name, cards.collect(), None));
             },
         );
     }
@@ -593,10 +615,22 @@ impl TitlePage {
         let chosen = numbers
             .iter()
             .position(|number| Some(*number) == self.season);
-        let shown = meta.episodes.iter().filter(|e| e.season == self.season);
-        let all_seen = shown
-            .clone()
-            .all(|e| self.seen(&e.video_id).is_some_and(|state| state.watched));
+        // What is not out yet cannot be watched: it does not count.
+        let now = chrono::Utc::now().timestamp_millis();
+        let shown = || meta.episodes.iter().filter(|e| e.season == self.season);
+        let out = || shown().filter(|e| e.released_at.is_none_or(|at| at <= now));
+        let seen = |e: &Episode| self.seen(&e.video_id).is_some_and(|state| state.watched);
+        let all_seen = out().next().is_some() && out().all(seen);
+        let count = match shown().count() {
+            1 => "1 episode".to_owned(),
+            count => format!("{count} episodes"),
+        };
+        let first = shown().find_map(|e| e.released_at);
+        let year = first.and_then(chrono::DateTime::from_timestamp_millis);
+        let about = match year {
+            Some(day) => format!("{count} · {}", day.format("%Y")),
+            None => count,
+        };
         let season = self.season;
         let this = cx.weak_entity();
         let picked = move |n: usize, _: &mut Window, cx: &mut App| {
@@ -649,6 +683,7 @@ impl TitlePage {
                     this.mark(which, all_seen, cx);
                 })),
         )
+        .child(ui::faint(about).text_size(pt(14.)).truncate())
     }
 
     fn episodes(&self, meta: &Arc<Meta>, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -698,7 +733,7 @@ impl TitlePage {
         let width = pts(SCENE.0 * 1.05, window);
         let scene = episode.thumbnail.as_deref();
         let finish = match hide {
-            true => crate::pictures::Finish::Soft,
+            true => crate::pictures::Finish::Hidden,
             false => crate::pictures::Finish::Plain,
         };
         let scene = scene.and_then(|url| crate::pictures::finished(url, width, finish, window, cx));
@@ -1124,12 +1159,11 @@ impl Render for TitlePage {
         let episodes = series.map(|meta| self.episodes(meta, window, cx));
         let movie = meta.is_some() && episodes.is_none();
         let similar = self.similar.clone();
-        // A movie has no episodes: what is close to it takes their place.
-        let first = similar.clone().filter(|_| movie);
+        // A movie has no episodes: its saga takes their place, or what is close to it.
+        let mut rows: Vec<Shelf> = self.saga.iter().cloned().chain(similar).collect();
+        let first = (movie && !rows.is_empty()).then(|| rows.remove(0));
         let first = first.map(|shelf| shelf.scenes(SCENE).draw(window, cx));
-        let then = similar
-            .filter(|_| !movie)
-            .map(|shelf| shelf.draw(window, cx));
+        let then: Vec<_> = rows.iter().map(|shelf| shelf.draw(window, cx)).collect();
         let people = self.people(window, cx);
         let credits = meta.as_ref().map(|meta| self.credits(meta));
         let versions = self.versions_page(window, cx);

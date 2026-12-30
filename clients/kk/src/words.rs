@@ -122,6 +122,20 @@ pub fn why(why: &Why) -> String {
     }
 }
 
+pub fn movies(count: usize) -> String {
+    match count {
+        1 => "1 movie".to_owned(),
+        count => format!("{count} movies"),
+    }
+}
+
+pub fn seasons(count: usize) -> String {
+    match count {
+        1 => "1 season".to_owned(),
+        count => format!("{count} seasons"),
+    }
+}
+
 pub fn episode(season: Option<u32>, episode: Option<u32>) -> String {
     match (season, episode) {
         (Some(season), Some(episode)) => format!("S{season} E{episode}"),

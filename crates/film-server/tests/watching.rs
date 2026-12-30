@@ -205,6 +205,31 @@ async fn a_series_goes_on_and_appears_once() {
 }
 
 #[tokio::test]
+async fn a_season_marked_by_mistake_is_as_it_was_before() {
+    let stage = stage().await;
+    stage.finish("series", "tt9:1:1").await;
+    let mut player = stage.play("series", "tt9:1:2").await;
+    player.watch(0, 10 * MINUTE).await;
+    player.stop().await;
+    let before = stage.state("series", "tt9").await;
+    let season = json!({"season": 1});
+    stage
+        .send(Method::PUT, "/v1/watched/series/tt9", season)
+        .await;
+    assert_ne!(
+        stage.state("series", "tt9").await["videos"],
+        before["videos"]
+    );
+    let path = "/v1/watched/series/tt9?season=1";
+    let after = stage.send(Method::DELETE, path, Value::Null).await;
+    assert_eq!(after["videos"], before["videos"]);
+    assert_eq!(stage.continued().await, ["resume tt9:1:2 595"]);
+    // Nothing is marked any more: now it forgets them.
+    let after = stage.send(Method::DELETE, path, Value::Null).await;
+    assert_eq!(after["videos"], json!([]));
+}
+
+#[tokio::test]
 async fn leaving_continue_the_history_or_the_suggestions() {
     let stage = stage().await;
     stage.finish("series", "tt9:1:1").await;

@@ -471,7 +471,7 @@ impl Settings {
             lines.push(line("Services taking a break", names, div()).into_any_element());
         }
         div().child(surface(lines)).child(
-            ui::faint("Data: TMDB, ESPN, OpenF1, TheSportsDB")
+            ui::faint("Data: TMDB, Wikidata, anime-lists, ESPN, OpenF1, TheSportsDB")
                 .pt(pt(18.))
                 .px(pt(4.))
                 .text_size(pt(13.5)),

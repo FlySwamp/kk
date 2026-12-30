@@ -60,6 +60,7 @@ Mets un fichier `addons.txt` à côté de `kk.exe`, avec un lien par ligne. KK l
 ## Ce qu'il fait
 
 - La meilleure version est choisie seule, 4K HDR d'abord, et une version cassée est remplacée par la suivante.
+- Un anime est une seule fiche, avec toutes ses saisons et ses films. Les films d'une saga sont ensemble, dans l'ordre.
 - Reprise où tu en étais, épisode suivant, passage de l'intro et du générique.
 - Sous-titres et voix dans ta langue, gardés pour toute la série.
 - Sport : les matchs du jour, le direct, tes équipes.
@@ -97,4 +98,4 @@ Copie ensuite `lib/libmpv-2.dll` à côté de `target/release/kk.exe`.
 
 [GPL-3.0](LICENSE) : tu peux utiliser, modifier et partager KK. Si tu partages ta version, partage aussi son code, sous la même licence.
 
-Merci à [mpv](https://mpv.io), [GPUI](https://gpui.rs), [Nuvio](https://github.com/NuvioMedia), [stremio-core](https://github.com/Stremio/stremio-core) et [librqbit](https://github.com/ikatson/rqbit). Le `libmpv-2.dll` de `KK.zip` vient de Nuvio Desktop : c'est mpv, au commit [`f6c116491`](https://github.com/mpv-player/mpv/commit/f6c116491). KK n'est lié ni à Stremio, ni aux services dont il montre le logo.
+Merci à [mpv](https://mpv.io), [anime-lists](https://github.com/Fribb/anime-lists), [Wikidata](https://www.wikidata.org), [GPUI](https://gpui.rs), [Nuvio](https://github.com/NuvioMedia), [stremio-core](https://github.com/Stremio/stremio-core) et [librqbit](https://github.com/ikatson/rqbit). Le `libmpv-2.dll` de `KK.zip` vient de Nuvio Desktop : c'est mpv, au commit [`f6c116491`](https://github.com/mpv-player/mpv/commit/f6c116491). KK n'est lié ni à Stremio, ni aux services dont il montre le logo.

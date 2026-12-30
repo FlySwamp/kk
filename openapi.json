@@ -6345,6 +6345,15 @@
             "format": "int64",
             "minimum": 0
           },
+          "season_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many seasons are out, when a list knows it: for an anime.",
+            "minimum": 0
+          },
           "type": {
             "type": "string",
             "description": "`movie`, `series`, and any other type an addon invents."

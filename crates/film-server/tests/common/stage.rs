@@ -38,6 +38,8 @@ pub async fn stage_with(tune: impl Fn(&mut Core)) -> Stage {
         core.tuning.introdb = nowhere.clone();
         core.tuning.aniskip = nowhere.clone();
         core.tuning.anime_ids = nowhere.clone();
+        core.tuning.anime_list = nowhere.clone();
+        core.tuning.wikidata = nowhere.clone();
         tune(core);
     })
     .await;

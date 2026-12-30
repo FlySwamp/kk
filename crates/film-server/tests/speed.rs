@@ -172,6 +172,7 @@ async fn fill(backend: &Backend) {
             runtime_ms: None,
             rating: Some(7.0),
             genres: vec![GENRES[n % 6].to_owned()],
+            season_count: None,
         };
         let sealed = core.vault.seal_json(&format!("titles:{kind}:{id}"), &title);
         sqlx::query("INSERT INTO titles VALUES (?, ?, ?, 0)")

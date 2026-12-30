@@ -736,6 +736,7 @@ mod tests {
                 runtime_ms: None,
                 rating: None,
                 genres: words(genres),
+                season_count: None,
             },
             features: Features {
                 genres: words(genres),

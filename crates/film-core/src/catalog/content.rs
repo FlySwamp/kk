@@ -83,6 +83,9 @@ pub struct Title {
     /// IMDb rating, out of 10.
     pub rating: Option<f32>,
     pub genres: Vec<String>,
+    /// How many seasons are out, when a list knows it: for an anime.
+    #[serde(default)]
+    pub season_count: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -259,7 +262,8 @@ impl Core {
             }
         };
         let limit = browse.limit.unwrap_or(DEFAULT_PAGE).clamp(1, MAX_PAGE);
-        let end = offset.saturating_add(limit).min(page.len());
+        let rest = page.get(offset..).unwrap_or_default();
+        let end = offset.min(page.len()) + self.count_whole(rest, limit).await;
         let next_cursor = if end < page.len() {
             Some(format!("{skip}.{end}"))
         } else if !page.is_empty() && catalog.any_extra_names_supported(["skip"]) {
@@ -267,8 +271,9 @@ impl Core {
         } else {
             None
         };
+        let items = page.get(offset..end).unwrap_or_default().to_vec();
         Ok(Page {
-            items: page.get(offset..end).unwrap_or_default().to_vec(),
+            items: self.gather_anime(items).await,
             next_cursor,
         })
     }
@@ -357,7 +362,7 @@ impl Core {
             }
         }
         Ok(SearchResults {
-            items: merge(lists, query),
+            items: self.gather_anime(merge(lists, query)).await,
             problems,
         })
     }
@@ -543,6 +548,7 @@ impl From<MetaItemPreview> for Title {
             runtime_ms: item.runtime.as_deref().and_then(parse_runtime),
             rating,
             genres,
+            season_count: None,
         }
     }
 }

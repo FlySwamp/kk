@@ -337,10 +337,23 @@ impl Core {
         self.title_state(kind, id).await
     }
 
-    /// As if these videos had never been opened.
+    /// Takes back what was marked by hand: how far a video was watched before is there again. When
+    /// nothing was marked, as if these videos had never been opened.
     pub async fn unmark_watched(&self, kind: &str, id: &str, which: &Which) -> Result<TitleState> {
         let mut tx = self.db.writer().begin().await?;
-        forget_viewings(&mut tx, Some((kind, id)), which).await?;
+        let marks = sqlx::query(
+            "DELETE FROM viewings WHERE profile_id = 1 AND by_hand = 1 AND type = ?1 AND title_id = ?2
+                AND (?3 IS NULL OR video_id = ?3) AND (?4 IS NULL OR coalesce(season, 0) = ?4)",
+        )
+        .bind(kind)
+        .bind(id)
+        .bind(&which.video_id)
+        .bind(which.season)
+        .execute(&mut *tx)
+        .await?;
+        if marks.rows_affected() == 0 {
+            forget_viewings(&mut tx, Some((kind, id)), which).await?;
+        }
         tx.commit().await?;
         self.watching_changed(kind, id);
         self.title_state(kind, id).await
@@ -849,6 +862,7 @@ pub(crate) fn bare(kind: &str, id: &str) -> Title {
         runtime_ms: None,
         rating: None,
         genres: Vec::new(),
+        season_count: None,
     }
 }
 

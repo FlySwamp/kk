@@ -493,6 +493,9 @@ impl Core {
         if request.r#type == "anime" || matches!(service, "kitsu" | "mal" | "anilist" | "anidb") {
             return Ok(true);
         }
+        if self.is_listed_anime(title_id).await {
+            return Ok(true);
+        }
         let title = self.known_title(&request.r#type, title_id).await?;
         Ok(title.is_some_and(|title| title.genres.iter().any(|genre| genre == "Anime")))
     }

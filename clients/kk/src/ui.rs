@@ -186,10 +186,7 @@ pub fn facts(title: &Title, seasons: Option<usize>, cx: &App) -> Div {
         // `2023-` is still going on.
         years.trim_end_matches(['-', '–']).to_owned()
     });
-    let seasons = seasons.map(|count| match count {
-        1 => "1 season".to_owned(),
-        count => format!("{count} seasons"),
-    });
+    let seasons = seasons.map(words::seasons);
     let length = title.runtime_ms.filter(|ms| *ms > 0).map(words::length);
     let rating = title.rating.filter(|rating| *rating > 0.);
     let genres: Vec<&str> = title.genres.iter().take(3).map(String::as_str).collect();
@@ -824,8 +821,8 @@ impl List {
             .text_size(pt(15.))
             .hover(|style| style.bg(look::fill_more()))
             .children(line.flag.clone().map(|code| crate::icons::flag(&code, 22.)))
-            .children(line.icon.map(|which| icon(which, pt(20.))))
-            .child(div().flex_1().child(line.name.clone()))
+            .children(line.icon.map(|which| icon(which, pt(20.)).flex_none()))
+            .child(div().flex_1().min_w_0().truncate().child(line.name.clone()))
             .children(line.count.clone().map(faint))
             .child(icon(Icon::Check, pt(18.)).opacity(if on { 1. } else { 0. }))
             .on_click(move |_, window, cx| {
@@ -870,7 +867,15 @@ impl List {
         let height = (one * (self.lines.len().max(1) as f32 * 42. + 12.)).min(one * 420.);
         // Under the button, or above it when there is no room.
         let above = at.bottom() + one * 8. + height > room.height && at.top() > height;
-        let width = at.size.width.max(one * 256.);
+        // Wide enough for its longest line, with what is on both sides of the words.
+        let longest = self
+            .lines
+            .iter()
+            .map(|line| line.name.chars().count())
+            .max();
+        let wanted = one * (longest.unwrap_or(0) as f32 * 8.2 + 98.);
+        let widest = room.width - one * 32.;
+        let width = at.size.width.max(one * 256.).max(wanted).min(widest);
         let left = (at.right() - width).max(one * 16.);
         let top = match above {
             true => at.top() - one * 8. - height,

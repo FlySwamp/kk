@@ -75,6 +75,10 @@ pub struct Tuning {
     pub aniskip: Url,
     /// Matches the ids of anime between sites.
     pub anime_ids: Url,
+    /// Every entry of the anime sites, with the series it is a season of.
+    pub anime_list: Url,
+    /// Which movies make a saga.
+    pub wikidata: Url,
     pub tmdb: Url,
     pub stremio: Url,
     /// Bytes. Anything smaller is a clip that explains a failure, not a movie.
@@ -112,6 +116,11 @@ impl Default for Tuning {
             introdb: Url::parse("https://api.introdb.app/").expect("constant address"),
             aniskip: Url::parse("https://api.aniskip.com/").expect("constant address"),
             anime_ids: Url::parse("https://arm.haglund.dev/").expect("constant address"),
+            anime_list: Url::parse(
+                "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json",
+            )
+            .expect("constant address"),
+            wikidata: Url::parse("https://query.wikidata.org/sparql").expect("constant address"),
             tmdb: Url::parse("https://api.themoviedb.org/").expect("constant address"),
             stremio: Url::parse("https://api.strem.io/").expect("constant address"),
             min_video: 5_000_000,

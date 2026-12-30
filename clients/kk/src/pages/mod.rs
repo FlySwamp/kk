@@ -1,6 +1,7 @@
 mod browse;
 mod home;
 mod list;
+mod saga;
 mod search;
 mod settings;
 pub mod sport;
@@ -53,6 +54,7 @@ pub fn open(route: &Route, window: &mut Window, cx: &mut App) -> AnyView {
             cx.new(|cx| browse::Catalog::new(place, genre, cx)).into()
         }
         Route::Genre(name) => cx.new(|cx| browse::Catalog::of_genre(name, cx)).into(),
+        Route::Saga(saga) => cx.new(|cx| saga::Saga::new(saga, cx)).into(),
         Route::List => cx.new(list::List::new).into(),
         Route::Search => cx.new(|cx| search::Search::new(window, cx)).into(),
         Route::Sport(filter) => sport_page(filter, sport::Pick::Best, cx),

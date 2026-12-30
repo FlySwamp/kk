@@ -27,7 +27,8 @@ pub const SHAPE: &str = "look.poster_shape";
 pub const POSTER_WIDTH: &str = "look.poster_size";
 pub const CORNERS: &str = "look.corners";
 pub const SPACE: &str = "look.space";
-pub const NAMES: &str = "look.names";
+// Not `look.names`: every PC kept it as off, from when it was the default.
+pub const NAMES: &str = "look.titles_shown";
 pub const HOVER: &str = "look.hover";
 pub const PROGRESS: &str = "look.progress";
 pub const FONT: &str = "look.font";
@@ -104,7 +105,7 @@ pub fn schema() -> Vec<Setting> {
         (Home, POSTER_WIDTH, number(120, 260, Count), json!(176)),
         (Home, CORNERS, number(0, 32, Count), json!(14)),
         (Home, SPACE, number(4, 36, Count), json!(16)),
-        (Home, NAMES, Kind::Toggle, json!(false)),
+        (Home, NAMES, Kind::Toggle, json!(true)),
         (
             Home,
             HOVER,

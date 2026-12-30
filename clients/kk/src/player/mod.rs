@@ -31,6 +31,7 @@ use film_core::services::skip::{Chapter, SegmentKind};
 use film_core::user::settings::SUBTITLE_LANGUAGES;
 use film_core::watching::progress::{Beat, PlayerState};
 use gpui_kit::*;
+use serde_json::json;
 
 use self::bar::Scrub;
 use self::hdr::Screen;
@@ -964,6 +965,19 @@ impl Player {
         if self.filter != filter {
             self.set("vf", filter);
             self.filter = filter;
+        }
+    }
+
+    /// By the user: the next films do the same, until the user changes it again.
+    fn choose_hdr(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let before = self.screen_hdr;
+        self.toggle_hdr(window, cx);
+        if let (true, Some(on)) = (self.screen_hdr != before, self.screen_hdr) {
+            prefs::set(cx, prefs::SCREEN_HDR, Some(json!(on)));
+            if !on {
+                // Off for good: leaving the film does not turn it on again, which is a black screen.
+                self.found = None;
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 //! Pictures and titles: a card, a row that moves sideways, a grid. Only what is on screen is drawn.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -156,13 +156,29 @@ fn caption(cards: &[Card], cx: &App) -> f32 {
     let reasons = |card: &Card| card.action.is_none() && card.note.is_some();
     let names = prefs(cx).on(prefs::NAMES);
     if cards.iter().any(|card| card.asks) {
-        return 72.;
+        return 90.;
     }
     match (names, cards.iter().any(reasons)) {
-        (true, true) => 50.,
-        (true, false) | (false, true) => 31.,
+        // Two lines for the name: the movies of a saga differ by the end of theirs.
+        (true, _) => 68.,
+        (false, true) => 31.,
         (false, false) => 0.,
     }
+}
+
+/// What a title is, in a few words: `4 seasons · 2013-2023`, or `1 h 57 · 2020` for a movie.
+fn about(title: &Title) -> Option<String> {
+    let seasons = title
+        .season_count
+        .map(|count| words::seasons(count as usize));
+    let movie = title.r#type == "movie";
+    let length = title.runtime_ms.filter(|ms| movie && *ms > 0);
+    let years = title.release_info.as_deref().unwrap_or_default();
+    let years = years.trim_end_matches(['-', '–']).to_owned();
+    let parts = [seasons.or(length.map(words::length)), Some(years)];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    let text = parts.into_iter().filter(|part| !part.is_empty());
+    Some(text.collect::<Vec<_>>().join(" · ")).filter(|text| !text.is_empty())
 }
 
 /// How much something grew under the mouse, from 0 to 1.
@@ -472,6 +488,7 @@ pub fn card(
         .then(|| (title.r#type.clone(), title.id.clone()));
     let names = prefs(cx).on(prefs::NAMES) || card.asks;
     let note = card.note.clone().filter(|_| !began);
+    let note = note.or_else(|| about(title).filter(|_| names && !card.asks));
     div()
         .flex_none()
         .w(pt(shape.0))
@@ -543,7 +560,8 @@ pub fn card(
                     .text_size(pt(14.))
                     .line_height(relative(1.3))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .truncate()
+                    .line_clamp(2)
+                    .text_ellipsis()
                     .child(title.name.clone()),
             )
         })
@@ -951,7 +969,10 @@ impl Grid {
     }
 
     pub fn add(&mut self, cards: Vec<Card>, cx: &mut Context<Self>) {
-        Rc::make_mut(&mut self.cards).extend(cards);
+        // The seasons of an anime are on several pages of an addon: it is there once.
+        let known: HashSet<String> = self.cards.iter().map(|c| c.title.id.clone()).collect();
+        let new = cards.into_iter().filter(|c| !known.contains(&c.title.id));
+        Rc::make_mut(&mut self.cards).extend(new);
         cx.notify();
     }
 }

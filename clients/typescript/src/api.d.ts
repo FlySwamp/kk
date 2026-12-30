@@ -1878,6 +1878,11 @@ export interface components {
             released_at?: number | null;
             /** Format: int64 */
             runtime_ms?: number | null;
+            /**
+             * Format: int32
+             * @description How many seasons are out, when a list knows it: for an anime.
+             */
+            season_count?: number | null;
             /** @description `movie`, `series`, and any other type an addon invents. */
             type: string;
         };

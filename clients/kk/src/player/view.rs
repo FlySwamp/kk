@@ -141,7 +141,7 @@ impl Player {
             "," => self.command(&["frame-back-step"]),
             "." => self.command(&["frame-step"]),
             "l" => self.repeat(cx),
-            "h" => self.toggle_hdr(window, cx),
+            "h" => self.choose_hdr(window, cx),
             "r" => self.command(&["sub-seek", "0"]),
             _ => return,
         }
