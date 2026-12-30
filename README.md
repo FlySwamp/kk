@@ -7,7 +7,7 @@ Tout est en Rust : l'interface, le moteur et le lecteur dans un seul programme.
 
 ![Un film dans le lecteur](docs/lecteur.jpg)
 
-**KK ne contient aucun film, aucun lien et aucun addon.** Il lit seulement ce que tu ajoutes toi-même. À toi de respecter la loi de ton pays.
+**KK ne contient aucun film et n'installe aucun addon.** Il lit seulement ce que tu ajoutes toi-même. À toi de respecter la loi de ton pays.
 
 ## Installer
 
@@ -22,6 +22,31 @@ Il faut Windows 10 ou 11, 64 bits. Essayé sur Windows 11 seulement. Le bouton H
 ## Ajouter un addon
 
 *Settings → Addons*, colle le lien de l'addon, valide. Tu peux aussi tout reprendre d'un compte Stremio : *Settings → App → Import from Stremio*.
+
+### Une bonne base
+
+Ceux avec lesquels KK est utilisé et essayé. Ce sont des services publics, faits par d'autres.
+
+**À coller tel quel :**
+
+| Addon | Sert à | Lien |
+|---|---|---|
+| Cinemeta | Affiches et fiches | `https://v3-cinemeta.strem.io/manifest.json` |
+| Anime Kitsu | Anime | `https://anime-kitsu.strem.fun/manifest.json` |
+| Torrentio | Vidéos | `https://torrentio.strem.fun/manifest.json` |
+| Comet | Vidéos | `https://comet.feels.legal/manifest.json` |
+| Meteor | Vidéos | `https://meteorfortheweebs.midnightignite.me/manifest.json` |
+| WebStreamrMBG | Vidéos | `https://87d6a6ef6b58-webstreamrmbg.baby-beamup.club/manifest.json` |
+| Streailer | Bandes-annonces | `https://streailer.elfhosted.com/manifest.json` |
+| Sports Streams | Matchs en direct | `https://sports.highfly.to/manifest.json` |
+
+**À régler d'abord :** ouvre la page, choisis tes langues, puis copie le lien qu'elle te donne.
+
+| Addon | Sert à | Page |
+|---|---|---|
+| OpenSubtitles PRO | Sous-titres | https://opensubtitlesv3-pro.dexter21767.com/configure |
+| SubSense | Sous-titres | https://subsense.nepiraw.com/configure |
+| AIO Metadata | Plus de rangées sur l'accueil | https://aiometadata.elfhosted.com/configure |
 
 > Le lien d'un addon contient souvent une clé personnelle. Ne le partage pas, même dans une capture d'écran.
 
