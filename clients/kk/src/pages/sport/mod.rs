@@ -1,5 +1,6 @@
 //! Sport: the large poster of the day, then rows of what is on and what comes.
 
+mod guide;
 mod poster;
 mod reminders;
 pub mod teams;
@@ -10,13 +11,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, NaiveDateTime, TimeDelta, Utc};
-use film_core::catalog::content::Title;
+use film_core::catalog::content::{SPORT, Title};
 use film_core::error::{Code, Error, Result};
 use film_core::events::Event;
 use film_core::sport::{Driver, Shape, SportDay, SportEvent, Status, Team};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
+use self::guide::Guide;
 use self::poster::Subject;
 pub use self::reminders::init;
 use crate::engine::{Loaded, ask, on_change, tell};
@@ -396,6 +398,10 @@ pub struct Sport {
     panel: Option<Panel>,
     panel_scroll: Entity<Scroll>,
     panel_focus: FocusHandle,
+    /// An addon plays the matches. `true` until it is known.
+    played: bool,
+    /// How to get one, once it is on screen.
+    guide: Option<Entity<Guide>>,
     /// The scene on screen, the one it comes over, and how far it came.
     shown: Option<String>,
     before: Option<String>,
@@ -406,6 +412,7 @@ pub struct Sport {
     scroll: Entity<Scroll>,
     asking: Task<()>,
     asking_drivers: Task<()>,
+    asking_addons: Task<()>,
     _again: Task<()>,
     _changes: Subscription,
 }
@@ -413,7 +420,11 @@ pub struct Sport {
 impl Sport {
     pub fn new(filter: Option<SharedString>, pick: Pick, cx: &mut Context<Self>) -> Self {
         let changes = on_change(cx, |this, event, cx| match event {
-            Event::SportChanged | Event::AddonsChanged | Event::Resync => this.load(cx),
+            Event::AddonsChanged | Event::Resync => {
+                this.load(cx);
+                this.load_addons(cx);
+            }
+            Event::SportChanged => this.load(cx),
             // The list kept was old, a newer one came.
             Event::ContentUpdated { path } if path.contains("/sport") => this.load(cx),
             _ => {}
@@ -436,6 +447,8 @@ impl Sport {
             panel: None,
             panel_scroll: cx.new(|_| Scroll::default()),
             panel_focus: cx.focus_handle(),
+            played: true,
+            guide: None,
             shown: None,
             before: None,
             come: still(0.),
@@ -444,11 +457,28 @@ impl Sport {
             scroll: cx.new(|_| Scroll::default()),
             asking: Task::ready(()),
             asking_drivers: Task::ready(()),
+            asking_addons: Task::ready(()),
             _again: again,
             _changes: changes,
         };
         sport.load(cx);
+        sport.load_addons(cx);
         sport
+    }
+
+    fn load_addons(&mut self, cx: &mut Context<Self>) {
+        self.asking_addons = ask(
+            cx,
+            |core| async move { core.addons().await },
+            |this, addons, _| {
+                let Ok(addons) = addons else { return };
+                let plays = |types: &[String]| types.iter().any(|one| one == SPORT);
+                this.played = addons.iter().any(|a| a.enabled && plays(&a.types));
+                if this.played {
+                    this.guide = None;
+                }
+            },
+        );
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
@@ -620,6 +650,16 @@ impl Sport {
                         let title = title.clone();
                         let button = ui::go("watch", Icon::PlayFull, "Watch live", cx)
                             .on_click(move |_, window, cx| play(&title, true, window, cx));
+                        buttons.push(button.into_any_element());
+                    }
+                    None if !self.played => {
+                        let button = ui::go("how-to-watch", Icon::PlayFull, "Watch live", cx);
+                        let button = button.on_click(cx.listener(|this, _, window, cx| {
+                            // Under the large poster: nearly at the top of the window.
+                            let to = f32::from(pts(hero_height(window) - TOP, window));
+                            this.scroll.update(cx, |scroll, _| scroll.go(to));
+                            cx.notify();
+                        }));
                         buttons.push(button.into_any_element());
                     }
                     None => buttons.push(
@@ -795,6 +835,8 @@ impl Sport {
 
     fn rows(&self, before: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let one = f32::from(pts(1., window));
+        let guide = self.guide.clone();
+        let before = before + if guide.is_some() { guide::HEIGHT } else { 0. };
         let top = self.scroll.read(cx).offset() / one - before;
         let bottom = top + f32::from(window.viewport_size().height) / one;
         let lines = self.lines.clone();
@@ -837,6 +879,7 @@ impl Sport {
             .flex_none()
             .w_full()
             .pb(pt(56.))
+            .children(guide)
             .children(nothing)
             .child(
                 div()
@@ -1236,6 +1279,12 @@ fn driver(one: &Driver, width: f32, window: &mut Window, cx: &mut App) -> Div {
         )
 }
 
+/// In a small window, its buttons are still on screen, and the first row begins.
+fn hero_height(window: &Window) -> f32 {
+    let room = window.viewport_size().height / pts(1., window);
+    640f32.min((room - 90.).max(440.))
+}
+
 impl Render for Sport {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let offset = self.scroll.read(cx).offset();
@@ -1248,9 +1297,10 @@ impl Render for Sport {
                 cx.notify();
             });
         };
-        // In a small window, its buttons are still on screen, and the first row begins.
-        let room = f32::from(window.viewport_size().height) / f32::from(pts(1., window));
-        let height = 640f32.min((room - 90.).max(440.));
+        let height = hero_height(window);
+        if !self.played && self.guide.is_none() {
+            self.guide = Some(cx.new(|cx| Guide::new(window, cx)));
+        }
         match &self.day {
             Loaded::Failed(error) => {
                 look::follow(None, cx);

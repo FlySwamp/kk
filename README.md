@@ -7,7 +7,7 @@ Tout est en Rust : l'interface, le moteur et le lecteur dans un seul programme.
 
 ![Un film dans le lecteur](docs/lecteur.jpg)
 
-**KK ne contient aucun film et n'installe aucun addon.** Il lit seulement ce que tu ajoutes toi-même. À toi de respecter la loi de ton pays.
+**KK ne contient aucun film.** Il lit seulement ce que tes addons lui donnent. À toi de respecter la loi de ton pays.
 
 ## Installer
 
@@ -21,6 +21,8 @@ Il faut Windows 10 ou 11, 64 bits. Essayé sur Windows 11 seulement. Le bouton H
 
 ## Ajouter un addon
 
+À la première ouverture, KK ajoute seul de quoi remplir l'accueil : les affiches, les anime et les sous-titres. Pour lire des vidéos, il lui faut d'autres addons.
+
 *Settings → Addons*, colle le lien de l'addon, valide. Tu peux aussi tout reprendre d'un compte Stremio : *Settings → App → Import from Stremio*.
 
 ### Une bonne base
@@ -31,8 +33,6 @@ Ceux avec lesquels KK est utilisé et essayé. Ce sont des services publics, fai
 
 | Addon | Sert à | Lien |
 |---|---|---|
-| Cinemeta | Affiches et fiches | `https://v3-cinemeta.strem.io/manifest.json` |
-| Anime Kitsu | Anime | `https://anime-kitsu.strem.fun/manifest.json` |
 | Torrentio | Vidéos | `https://torrentio.strem.fun/manifest.json` |
 | Comet | Vidéos | `https://comet.feels.legal/manifest.json` |
 | Meteor | Vidéos | `https://meteorfortheweebs.midnightignite.me/manifest.json` |
@@ -43,10 +43,15 @@ Ceux avec lesquels KK est utilisé et essayé. Ce sont des services publics, fai
 
 | Addon | Sert à | Page |
 |---|---|---|
-| Sports Streams | Matchs en direct | https://sports.highfly.to/configure |
 | OpenSubtitles PRO | Sous-titres | https://opensubtitlesv3-pro.dexter21767.com/configure |
 | SubSense | Sous-titres | https://subsense.nepiraw.com/configure |
 | AIO Metadata | Plus de rangées sur l'accueil | https://aiometadata.elfhosted.com/configure |
+
+**Les matchs en direct :** ouvre la page *Sport*. Elle montre les trois étapes, et KK ajoute l'addon seul quand tu reviens avec ton lien.
+
+### Tout préparer pour quelqu'un
+
+Mets un fichier `addons.txt` à côté de `kk.exe`, avec un lien par ligne. KK les ajoute à sa première ouverture : la personne n'a rien à faire. N'y mets jamais un lien qui contient ta clé.
 
 > Le lien d'un addon contient souvent une clé personnelle. Ne le partage pas, même dans une capture d'écran.
 

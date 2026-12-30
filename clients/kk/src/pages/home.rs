@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::engine::{Loaded, ask, on_change, tell};
+use crate::first;
 use crate::icons::Icon;
 use crate::look;
 use crate::pages::Section;
@@ -615,7 +616,10 @@ impl Render for Home {
         }
         if self.rows.is_empty() {
             look::follow(None, cx);
-            return page.child(nothing(cx));
+            return page.child(match first::filling(cx) {
+                true => ui::waiting(cx),
+                false => nothing(cx).into_any_element(),
+            });
         }
         // Without any picture as wide as the window, the rows start at the top.
         let height = if self.featured.is_empty() {

@@ -3,6 +3,7 @@
 mod cards;
 mod disks;
 mod engine;
+mod first;
 mod glass;
 mod icons;
 mod look;
@@ -82,6 +83,7 @@ fn main() {
             Ok(engine) => {
                 engine::init(engine, cx);
                 prefs::init(cx);
+                first::init(cx);
                 pictures::init(cx);
                 look::init(cx);
                 shell::init(cx);
