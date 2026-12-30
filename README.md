@@ -17,6 +17,8 @@ Tout est en Rust : l'interface, le moteur et le lecteur dans un seul programme.
 
 Windows peut afficher « Windows a protégé votre ordinateur », car le programme n'est pas signé : *Informations complémentaires*, puis *Exécuter quand même*.
 
+**Les mises à jour se font dans KK** (depuis la 0.1.2) : quand une nouvelle version sort, un bouton *Update* apparaît en haut. Un clic, et KK se rouvre à jour, avec tes addons et tes réglages. Pour vérifier à la main : *Settings → About*.
+
 Il faut Windows 10 ou 11, 64 bits. Essayé sur Windows 11 seulement. Le bouton HDR demande Windows 11 24H2.
 
 ## Ajouter un addon

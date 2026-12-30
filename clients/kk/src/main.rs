@@ -13,6 +13,7 @@ mod player;
 mod prefs;
 mod shell;
 mod ui;
+mod update;
 mod versions;
 mod words;
 
@@ -88,6 +89,7 @@ fn main() {
                 look::init(cx);
                 shell::init(cx);
                 pages::start_sport(cx);
+                update::init(cx);
                 mark("ready");
                 let shell = |window: &mut Window, cx: &mut App| cx.new(|cx| Shell::new(window, cx));
                 gpui_kit::open_window(options, cx, shell).detach();
@@ -104,6 +106,7 @@ fn main() {
         mark("closed");
     }
     player::settle();
+    update::open_next();
     // Everything is written. A usual exit waits for the libraries of the video, up to five seconds.
     // SAFETY: ends this program, nothing runs after it.
     let _ = unsafe { TerminateProcess(GetCurrentProcess(), 0) };

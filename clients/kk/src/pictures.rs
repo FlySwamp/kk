@@ -17,7 +17,7 @@ use tokio::sync::Semaphore;
 use crate::engine::engine;
 
 const MAX_MEMORY: usize = 96 * 1024 * 1024;
-const MAX_DISK: u64 = 500 * 1024 * 1024;
+const MAX_DISK: u64 = 200 * 1024 * 1024;
 /// A picture drawn this recently is still on screen.
 const ON_SCREEN: Duration = Duration::from_secs(2);
 /// A server that did not answer is asked again after this.

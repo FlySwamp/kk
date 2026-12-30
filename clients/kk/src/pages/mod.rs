@@ -56,7 +56,6 @@ pub fn open(route: &Route, window: &mut Window, cx: &mut App) -> AnyView {
         Route::List => cx.new(list::List::new).into(),
         Route::Search => cx.new(|cx| search::Search::new(window, cx)).into(),
         Route::Sport(filter) => sport_page(filter, sport::Pick::Best, cx),
-        Route::Match(id) => sport_page(None, sport::Pick::Event(id), cx),
         Route::Team(team) => sport_page(None, sport::Pick::Team(team), cx),
         Route::Teams => cx.new(|cx| sport::teams::Teams::new(window, cx)).into(),
         Route::Settings(section) => cx

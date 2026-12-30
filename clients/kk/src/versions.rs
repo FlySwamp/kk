@@ -104,6 +104,10 @@ impl Versions {
         versions
     }
 
+    pub fn video(&self) -> &str {
+        &self.request.video_id
+    }
+
     fn load(&mut self, times: u32, wait: Duration, cx: &mut Context<Self>) {
         let request = self.request.clone();
         self.asking = ask(
@@ -617,6 +621,18 @@ impl Versions {
 
 /// Between the glass and what is on it.
 const SIDES: f32 = 26.;
+
+/// Under the versions, when nothing plays until the user has chosen.
+pub fn play_button(
+    says: String,
+    cx: &App,
+    play: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    div()
+        .px(pt(SIDES))
+        .pb(pt(22.))
+        .child(ui::go("play-version", Icon::PlayFull, says, cx).on_click(play))
+}
 
 /// The best link first. Addons also write their notices as links: those have no quality.
 fn links(found: &Shelves) -> Vec<&Row> {

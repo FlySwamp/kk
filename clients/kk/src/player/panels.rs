@@ -5,6 +5,7 @@ use std::os::windows::process::CommandExt;
 use std::sync::OnceLock;
 
 use film_core::catalog::content::Episode;
+use film_core::playback::subtitles::Subtitle;
 use film_core::playback::timing::Timing;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -17,7 +18,7 @@ use super::{OTHERS, Player};
 use crate::glass::{Choice, Choices, Glass, Slider, Switch, glass};
 use crate::icons::{Icon, icon};
 use crate::look;
-use crate::pictures::picture;
+use crate::pictures::{Finish, finished};
 use crate::prefs::{self, prefs};
 use crate::ui::{self, BAR, Line, pt, pts};
 use crate::versions;
@@ -68,6 +69,8 @@ const NIGHTS: [(&str, &str); 3] = [("off", "Off"), ("light", "Light"), ("strong"
 const SHORT: usize = 6;
 /// The languages scroll in this height: seven lines, in points.
 const LONG: f32 = 7. * 44.;
+/// The page of the subtitles: the languages, the files of one of them, how they look.
+const SUBTITLES: f32 = 880.;
 /// What was received in the last seconds, for the drawing.
 pub(super) const HISTORY: usize = 40;
 
@@ -77,11 +80,10 @@ struct Spoken {
     ways: Vec<Way>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone)]
 enum Way {
     Inside(i64),
-    /// Its address, its name.
-    Added(String, String),
+    Added(Subtitle),
 }
 
 /// A line of a panel: a name, and what changes it.
@@ -234,11 +236,14 @@ impl Player {
         // The small window has no room for a panel.
         self.leave_mini(cx);
         self.panel = (self.panel != Some(panel)).then_some(panel);
-        if self.panel == Some(Panel::Version) && self.versions.is_none() {
+        if self.panel == Some(Panel::Version) && self.own_versions(cx).is_none() {
             self.show_versions(cx);
         }
         if self.panel == Some(Panel::Stats) {
             self.load_stats(cx);
+        }
+        if self.panel == Some(Panel::Episodes) && !self.wanted.live {
+            self.load_seen(cx);
         }
         self.show_all_subtitles(false, cx);
         self.wake(cx);
@@ -253,6 +258,7 @@ impl Player {
             self.first_subtitles = self.shown_language();
         }
         self.list_scroll.update(cx, |scroll, _| scroll.reset());
+        self.files_scroll.update(cx, |scroll, _| scroll.reset());
     }
 
     fn shown_language(&self) -> Option<String> {
@@ -268,12 +274,13 @@ impl Player {
             return Some(self.episodes(window, cx).into_any_element());
         }
         let (width, content) = match panel {
-            Panel::Subtitles => (600., self.subtitles_panel(window, cx)),
+            Panel::Subtitles => (SUBTITLES, self.subtitles_panel(window, cx)),
             Panel::Voices => (420., self.voices_panel(window, cx)),
             Panel::Speed => (520., self.speed_panel(cx)),
             Panel::Version => {
                 let versions = self.versions.as_ref().map(|(versions, _)| versions.clone());
-                (versions::WIDTH, div().children(versions))
+                let play = self.play_chosen(cx);
+                (versions::WIDTH, div().children(versions).children(play))
             }
             Panel::Picture => (500., self.picture_panel(cx)),
             _ => (420., self.stats_panel(cx)),
@@ -307,6 +314,24 @@ impl Player {
         )
     }
 
+    /// Only under the versions of another episode: those of this one play as soon as they are chosen.
+    fn play_chosen(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let (versions, _) = self.versions.as_ref()?;
+        let versions = versions.clone();
+        let video = versions.read(cx).video().to_owned();
+        if video == self.wanted.video_id {
+            return None;
+        }
+        let mut episodes = self.meta.iter().flat_map(|meta| &meta.episodes);
+        let episode = episodes.find(|e| e.video_id == video)?;
+        let says = format!("Play {}", words::episode(episode.season, episode.episode));
+        let play = cx.listener(move |this, _: &ClickEvent, _, cx| {
+            let source = versions.read(cx).wanted();
+            this.play_episode(video.clone(), source, false, cx);
+        });
+        Some(versions::play_button(says, cx, play))
+    }
+
     // ---- subtitles
 
     fn spoken(&self) -> Vec<Spoken> {
@@ -330,9 +355,8 @@ impl Player {
             add(language, Way::Inside(track.id));
         }
         for group in self.subtitles.iter().flat_map(|found| &found.languages) {
-            for one in group.items.iter().take(8) {
-                let name = one.name.clone().unwrap_or_default();
-                add(group.language.clone(), Way::Added(one.url.clone(), name));
+            for one in &group.items {
+                add(group.language.clone(), Way::Added(one.clone()));
             }
         }
         all
@@ -343,10 +367,10 @@ impl Player {
         let track = self.shown_subtitles()?;
         let is_it = |way: &Way| match way {
             Way::Inside(id) => !track.external && *id == track.id,
-            Way::Added(url, _) => track
+            Way::Added(one) => track
                 .address
                 .as_ref()
-                .is_some_and(|address| *address == self.engine.address_of(url)),
+                .is_some_and(|address| *address == self.engine.address_of(&one.url)),
         };
         all.iter().enumerate().find_map(|(n, one)| {
             let m = one.ways.iter().position(is_it)?;
@@ -357,8 +381,9 @@ impl Player {
     fn show_way(&mut self, language: String, way: &Way, cx: &mut Context<Self>) {
         match way {
             Way::Inside(id) => self.set("sid", id),
-            Way::Added(url, name) => {
-                let address = self.engine.address_of(url);
+            Way::Added(one) => {
+                let address = self.engine.address_of(&one.url);
+                let name = one.name.as_deref().unwrap_or_default();
                 let known = self
                     .tracks
                     .iter()
@@ -421,7 +446,10 @@ impl Player {
         let this = cx.weak_entity();
         let list = Choices::new("subtitle-languages", lines, chosen, move |n, _, cx| {
             let _ = this.update(cx, |this, cx| match n.checked_sub(1).map(|n| &first[n]) {
-                Some((language, way)) => this.show_way(language.clone(), way, cx),
+                Some((language, way)) => {
+                    this.files_scroll.update(cx, |scroll, _| scroll.reset());
+                    this.show_way(language.clone(), way, cx);
+                }
                 None => {
                     this.set("sid", "no");
                     this.keep_tracks(None, Some("off".to_owned()));
@@ -430,35 +458,7 @@ impl Player {
             });
         })
         .list();
-        let others = shown.and_then(|(n, m)| {
-            let one = &all[n];
-            let next = one.ways.get((m + 1) % one.ways.len())?.clone();
-            let (language, count) = (one.language.clone(), one.ways.len());
-            (count > 1).then(|| {
-                ui::bare("other-subtitles", "Not the right one? Try the next", cx)
-                    .w_full()
-                    .h(pt(46.))
-                    .px(pt(12.))
-                    .rounded(pt(14.))
-                    .justify_between()
-                    .bg(look::fill())
-                    .hover(|style| style.bg(look::fill_more()))
-                    .child("Not the right one?")
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(pt(4.))
-                            .child(format!("{} of {count}", m + 1))
-                            .child(icon(Icon::Right, pt(18.))),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        // The user chooses from now on.
-                        this.left = OTHERS;
-                        this.show_way(language.clone(), &next, cx);
-                    }))
-            })
-        });
+        let files = shown.map(|(n, m)| self.files(&all[n], m, window, cx));
         let timing = match self.timing() {
             Some(Timing::Moved(ms)) => Some(format!(
                 "Put on time by itself: {:+.1} s",
@@ -469,7 +469,6 @@ impl Player {
             Some(Timing::Unknown) | None => None,
         };
         let look_of = div()
-            .children(others)
             .child(line("Timing", self.delay("sub-delay", 1, cx)))
             .children(timing.map(|says| ui::faint(says).px(pt(12.)).pb(pt(8.)).text_size(pt(13.))))
             .child(line("Size", percent(prefs::SUB_SIZE, 10, cx)))
@@ -503,8 +502,80 @@ impl Player {
             .flex()
             .items_start()
             .gap(pt(10.))
-            .child(div().w(pt(260.)).flex_none().child(list).children(more))
-            .child(div().flex_1().min_w_0().child(right))
+            .child(div().w(pt(210.)).flex_none().child(list).children(more))
+            .children(files.map(|files| div().flex_1().min_w_0().child(files)))
+            .child(div().w(pt(270.)).flex_none().child(right))
+    }
+
+    /// Every file in one language: the user takes the one they want.
+    fn files(
+        &self,
+        one: &Spoken,
+        chosen: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let lines = one.ways.iter().enumerate().map(|(n, way)| {
+            let on = n == chosen;
+            let (name, about) = self.words_of_way(n, way);
+            let (language, way) = (one.language.clone(), way.clone());
+            let words = div()
+                .flex_1()
+                .min_w_0()
+                // Two copies differ by the end of their names.
+                .child(
+                    div()
+                        .text_size(pt(14.5))
+                        .line_height(relative(1.3))
+                        .whitespace_normal()
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .child(name.clone()),
+                )
+                .child(ui::faint(about).text_size(pt(13.)).truncate());
+            ui::bare(("subtitle", n), name, cx)
+                .aria_selected(on)
+                .w_full()
+                .min_h(pt(56.))
+                .px(pt(12.))
+                .py(pt(8.))
+                .gap(pt(10.))
+                .rounded(pt(14.))
+                .when(on, |line| line.bg(look::fill_more()))
+                .hover(|style| style.bg(look::fill()))
+                .child(words)
+                .child(icon(Icon::Check, pt(18.)).opacity(if on { 1. } else { 0. }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    // The user chooses from now on.
+                    this.left = OTHERS;
+                    this.show_way(language.clone(), &way, cx);
+                }))
+        });
+        let lines: Vec<_> = lines.collect();
+        ui::scrolling("subtitle-files", &self.files_scroll, window, cx)
+            .max_h(pt(LONG))
+            .child(div().flex().flex_col().gap(pt(2.)).children(lines))
+    }
+
+    /// The name of a file of subtitles, and where it comes from.
+    fn words_of_way(&self, n: usize, way: &Way) -> (String, String) {
+        let usual = || format!("Subtitles {}", n + 1);
+        match way {
+            Way::Inside(id) => {
+                let track = self.tracks.iter().find(|t| t.kind == "sub" && t.id == *id);
+                let title = track.and_then(|track| track.title.clone());
+                (title.unwrap_or_else(usual), "In the video".to_owned())
+            }
+            Way::Added(one) => {
+                let about = [
+                    one.addon_name.as_deref(),
+                    one.matches_file.then_some("Same version"),
+                    one.sound_descriptions.then_some("With sounds"),
+                ];
+                let about: Vec<&str> = about.into_iter().flatten().collect();
+                (one.name.clone().unwrap_or_else(usual), about.join(" · "))
+            }
+        }
     }
 
     /// It scrolls by itself: the panel keeps its height.
@@ -1008,7 +1079,10 @@ impl Player {
             .unwrap_or_default();
         let name = format!("{number}{}", episode.name);
         let still = episode.thumbnail.as_deref();
-        let still = still.and_then(|url| picture(url, pts(128., window), window, cx));
+        // What was not watched may say too much.
+        let hide = prefs(cx).on(prefs::HIDE_UNSEEN) && !here && !self.seen.contains(&video);
+        let finish = if hide { Finish::Soft } else { Finish::Plain };
+        let still = still.and_then(|url| finished(url, pts(128., window), finish, window, cx));
         let note = match here {
             true => "Playing".to_owned(),
             false => episode.released_at.map(words::date).unwrap_or_default(),
@@ -1049,7 +1123,7 @@ impl Player {
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.wanted.video_id != video {
-                    this.play_episode(video.clone(), false, cx);
+                    this.choose_episode(video.clone(), cx);
                 }
             }))
     }
@@ -1059,9 +1133,8 @@ impl Player {
     /// The buttons at the right: two of them say their value instead of hiding it behind a drawing.
     pub(super) fn group(&self, cx: &mut Context<Self>) -> Div {
         let quality = self
-            .versions
-            .as_ref()
-            .and_then(|(versions, _)| versions.read(cx).label().map(|(quality, _)| quality));
+            .own_versions(cx)
+            .and_then(|versions| versions.read(cx).label().map(|(quality, _)| quality));
         let quality = quality.or_else(|| match self.lines {
             0 => None,
             // A wide film has fewer lines than its name says.

@@ -15,6 +15,7 @@ use crate::glass::Choices;
 use crate::icons::Icon;
 use crate::look;
 use crate::pictures::picture as picture_of;
+use crate::prefs::{self, prefs};
 use crate::shell;
 use crate::ui::{self, Card, EDGE, Grid, NearEnd, Scroll, TOP, pt, pts};
 use crate::words;
@@ -396,7 +397,9 @@ fn coming(n: usize, release: &Release, window: &mut Window, cx: &mut App) -> Div
     ];
     let day = episode.released_at.map(words::date).unwrap_or_default();
     let id = SharedString::from(format!("coming-{n}"));
-    let still = episode.thumbnail.as_deref();
+    // Nobody saw it yet: the picture of the series instead.
+    let hide = prefs(cx).on(prefs::HIDE_UNSEEN);
+    let still = episode.thumbnail.as_deref().filter(|_| !hide);
     line(id, &release.title, still, words, window, cx).child(
         div()
             .absolute()

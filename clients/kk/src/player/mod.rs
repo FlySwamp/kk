@@ -14,7 +14,7 @@ mod video;
 mod view;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -46,7 +46,7 @@ use self::video::Video;
 #[cfg(feature = "driver")]
 pub use self::video::handle;
 pub use self::view::KEYS;
-use crate::engine::{Engine, ask, engine};
+use crate::engine::{Engine, ask, engine, get_ready};
 use crate::prefs::{self, Prefs, prefs};
 use crate::ui::Scroll;
 use crate::versions::{Chosen, Versions};
@@ -219,8 +219,9 @@ pub struct Player {
 
     panel: Option<Panel>,
     panel_scroll: Entity<Scroll>,
-    /// Of the languages, inside their panel.
+    /// Of the languages, inside their panel, then of the files in one language.
     list_scroll: Entity<Scroll>,
+    files_scroll: Entity<Scroll>,
     /// Every language of subtitles is listed, not only those that matter.
     all_subtitles: bool,
     /// The same for the settings of the picture.
@@ -243,6 +244,8 @@ pub struct Player {
     asking_day: Task<()>,
     versions: Option<(Entity<Versions>, Subscription)>,
     season: Option<u32>,
+    /// The episodes the user watched, or began.
+    seen: HashSet<String>,
     stats: Vec<(&'static str, String)>,
     awake: bool,
     colors: [i32; 3],
@@ -371,6 +374,7 @@ impl Player {
             panel: None,
             panel_scroll: cx.new(|_| Scroll::default()),
             list_scroll: cx.new(|_| Scroll::default()),
+            files_scroll: cx.new(|_| Scroll::default()),
             all_subtitles: false,
             all_picture: false,
             first_subtitles: None,
@@ -383,6 +387,7 @@ impl Player {
             day: None,
             asking_day: Task::ready(()),
             versions: None,
+            seen: HashSet::new(),
             season: None,
             stats: Vec::new(),
             awake: true,
@@ -757,10 +762,16 @@ impl Player {
         self.find(false, cx);
     }
 
-    fn play_episode(&mut self, video_id: String, by_itself: bool, cx: &mut Context<Self>) {
+    fn play_episode(
+        &mut self,
+        video_id: String,
+        source_id: Option<String>,
+        by_itself: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.finish_playback();
         self.wanted.video_id = video_id;
-        self.wanted.source_id = None;
+        self.wanted.source_id = source_id;
         self.excluded.clear();
         self.foreign.clear();
         self.panel = None;
@@ -1118,7 +1129,7 @@ impl Player {
     fn go_on(&mut self, cx: &mut Context<Self>) {
         let next = self.next.as_ref().and_then(|next| next.episode.as_ref());
         if let Some(video) = next.map(|episode| episode.video_id.clone()) {
-            self.play_episode(video, true, cx);
+            self.play_episode(video, None, true, cx);
         }
     }
 
@@ -1509,7 +1520,7 @@ impl Player {
     fn play_next(&mut self, cx: &mut Context<Self>) {
         let next = self.next.as_ref().and_then(|next| next.episode.clone());
         match next {
-            Some(episode) => self.play_episode(episode.video_id, false, cx),
+            Some(episode) => self.play_episode(episode.video_id, None, false, cx),
             None => self.say("There is no next episode.", None, cx),
         }
     }
@@ -1525,6 +1536,52 @@ impl Player {
             this.change_version(chosen.0.clone(), cx);
         });
         self.versions = Some((versions, chosen));
+    }
+
+    /// Another episode was clicked: which version, while this one goes on.
+    fn choose_episode(&mut self, video_id: String, cx: &mut Context<Self>) {
+        let request = PlayRequest {
+            source_id: None,
+            video_id,
+            ..self.wanted.request()
+        };
+        let versions = cx.new(|cx| Versions::new(request.clone(), cx));
+        let chosen = cx.subscribe(&versions, move |_, _, chosen: &Chosen, cx| {
+            let source_id = Some(chosen.0.clone());
+            let request = request.clone();
+            get_ready(
+                PlayRequest {
+                    source_id,
+                    ..request
+                },
+                cx,
+            );
+        });
+        self.versions = Some((versions, chosen));
+        self.panel = Some(Panel::Version);
+        self.panel_scroll.update(cx, |scroll, _| scroll.reset());
+        cx.notify();
+    }
+
+    /// Of the video on screen, not of an episode about to be chosen.
+    fn own_versions(&self, cx: &App) -> Option<&Entity<Versions>> {
+        let (versions, _) = self.versions.as_ref()?;
+        (versions.read(cx).video() == self.wanted.video_id).then_some(versions)
+    }
+
+    fn load_seen(&mut self, cx: &mut Context<Self>) {
+        let (kind, id) = (self.wanted.kind.clone(), self.wanted.title_id.clone());
+        ask(
+            cx,
+            |core| async move { core.title_state(&kind, &id).await },
+            |this, state, _| {
+                let Ok(state) = state else { return };
+                let videos = state.videos.into_iter();
+                let seen = videos.filter(|video| video.watched || video.resume_ms.is_some());
+                this.seen = seen.map(|video| video.video_id).collect();
+            },
+        )
+        .detach();
     }
 
     fn say(&mut self, text: &str, undo: Option<u64>, cx: &mut Context<Self>) {

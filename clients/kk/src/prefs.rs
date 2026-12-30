@@ -36,7 +36,8 @@ pub const TITLES: &str = "look.title_weight";
 pub const SPEED: &str = "look.speed";
 pub const BOUNCE: &str = "look.bounce";
 pub const HIDE_SCORES: &str = "sport.hide_scores";
-pub const HIDE_UNSEEN: &str = "look.hide_unseen";
+// Not `look.hide_unseen`: every PC kept it as off, from when it was the default.
+pub const HIDE_UNSEEN: &str = "look.no_spoilers";
 pub const FILE_NAMES: &str = "look.file_names";
 pub const JUMP: &str = "player.jump";
 pub const PICTURE: &str = "player.picture_size";
@@ -122,7 +123,7 @@ pub fn schema() -> Vec<Setting> {
         (Home, SPEED, number(40, 200, Count), json!(100)),
         (Home, BOUNCE, number(0, 60, Count), json!(0)),
         (Home, HIDE_SCORES, Kind::Toggle, json!(false)),
-        (Home, HIDE_UNSEEN, Kind::Toggle, json!(false)),
+        (Home, HIDE_UNSEEN, Kind::Toggle, json!(true)),
         (Playback, JUMP, number(5, 60, Seconds), json!(10)),
         (
             Playback,

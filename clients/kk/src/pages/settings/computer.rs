@@ -17,7 +17,7 @@ use crate::disks::{self, Disk};
 use crate::engine::{ask, engine};
 use crate::look;
 use crate::ui::{self, Line, pt};
-use crate::{shell, words};
+use crate::{shell, update, words};
 
 /// The keys of the whole app: see `shell::init`. Those of the video are the player's own.
 const EVERYWHERE: [(&str, &str); 5] = [
@@ -457,12 +457,13 @@ impl Settings {
                 let folder = folder.clone();
                 outside(move |cx| cx.reveal_path(&folder), cx);
             });
-        let version = div()
-            .text_color(look::dim())
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(env!("CARGO_PKG_VERSION"));
+        let update = match update::says(cx) {
+            Some(says) => ui::small("update-kk", says, cx).on_click(|_, _, cx| update::go(cx)),
+            None => ui::small("update-kk", "Check for updates", cx)
+                .on_click(|_, _, cx| update::check(true, cx)),
+        };
         let mut lines = vec![
-            line("KK", "", version).into_any_element(),
+            line("KK", env!("CARGO_PKG_VERSION"), update).into_any_element(),
             line("Your data", shown, open).into_any_element(),
         ];
         if !paused.is_empty() {

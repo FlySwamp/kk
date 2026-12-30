@@ -1,13 +1,11 @@
 //! The first page: one large picture, then the rows of the user.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use film_core::catalog::content::Title;
 use film_core::catalog::home::{HomePage, Row, RowKind, RowSetting};
 use film_core::error::Result;
 use film_core::events::Event;
-use film_core::sport::{Shape, SportEvent, Status};
 use film_core::watching::lists::TitleState;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -18,7 +16,6 @@ use crate::icons::Icon;
 use crate::look;
 use crate::pages::Section;
 use crate::pages::browse::{self, Genre};
-use crate::pages::sport::tile;
 use crate::pictures::tones;
 use crate::player::Ask;
 use crate::prefs::{self, prefs};
@@ -29,12 +26,6 @@ use crate::words;
 /// How many titles take turns as the large picture.
 const FEATURED: usize = 5;
 const TOP_TEN: usize = 10;
-/// Of sport, on this page.
-const MATCHES: usize = 10;
-/// Until tomorrow morning, in milliseconds.
-const TONIGHT: i64 = 18 * 3600 * 1000;
-/// Scores move.
-const AGAIN: Duration = Duration::from_secs(45);
 /// The genres come after this many rows.
 const BEFORE_GENRES: usize = 5;
 
@@ -42,8 +33,6 @@ pub struct Home {
     page: Loaded<Arc<HomePage>>,
     rows: Vec<Line>,
     featured: Vec<Title>,
-    tonight: Vec<SportEvent>,
-    asking_sport: Task<()>,
     /// The title of the large picture, and what the user did with it.
     hero: usize,
     state: Option<TitleState>,
@@ -59,8 +48,6 @@ pub struct Home {
 enum Line {
     Titles(Shelf),
     Genres(Vec<Genre>),
-    /// What is on, and what is on tonight.
-    Sport,
 }
 
 impl Line {
@@ -68,13 +55,11 @@ impl Line {
         match self {
             Self::Titles(shelf) => shelf.height(cx),
             Self::Genres(_) => browse::genres_height(cx),
-            Self::Sport => ui::row_height(tile::shape(cx).1),
         }
     }
 
-    fn draw(&self, tonight: &[SportEvent], window: &mut Window, cx: &mut App) -> Div {
+    fn draw(&self, window: &mut Window, cx: &mut App) -> Div {
         match self {
-            Self::Sport => sport(tonight, window, cx),
             Self::Titles(shelf) => shelf.draw(window, cx),
             Self::Genres(genres) => browse::genres("home-genres", genres, window, cx),
         }
@@ -84,15 +69,11 @@ impl Line {
 impl Home {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let changes = on_change(cx, |this, event, cx| {
-            let (sport, titles) = match event {
-                Event::ContentUpdated { path } => (path.contains("/sport"), path == "/v1/home"),
-                Event::SportChanged => (true, false),
-                Event::AddonsChanged | Event::Resync => (true, true),
-                _ => (false, true),
+            let titles = match event {
+                Event::ContentUpdated { path } => path == "/v1/home",
+                Event::SportChanged => false,
+                _ => true,
             };
-            if sport {
-                this.load_sport(cx);
-            }
             if titles {
                 this.load(cx);
                 this.load_state(cx);
@@ -102,8 +83,6 @@ impl Home {
             page: Loaded::Waiting,
             rows: Vec::new(),
             featured: Vec::new(),
-            tonight: Vec::new(),
-            asking_sport: Task::ready(()),
             hero: 0,
             state: None,
             backdrop: Backdrop::default(),
@@ -114,35 +93,7 @@ impl Home {
             _changes: changes,
         };
         home.load(cx);
-        home.load_sport(cx);
         home
-    }
-
-    fn load_sport(&mut self, cx: &mut Context<Self>) {
-        self.asking_sport = ask(
-            cx,
-            |core| async move { core.sport_day().await },
-            |this, day, cx| {
-                if let Ok(day) = day {
-                    this.tonight = tonight(&day.events, chrono::Utc::now().timestamp_millis());
-                    this.put_sport();
-                }
-                this.asking_sport = cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(AGAIN).await;
-                    let _ = this.update(cx, Self::load_sport);
-                });
-            },
-        );
-    }
-
-    /// After what the user was doing, before what is suggested.
-    fn put_sport(&mut self) {
-        self.rows.retain(|row| !matches!(row, Line::Sport));
-        let begun = |row: &Line| matches!(row, Line::Titles(shelf) if ["continue", "new_episodes"].contains(&&*shelf.id));
-        let place = self.rows.iter().rposition(begun).map_or(0, |n| n + 1);
-        if !self.tonight.is_empty() && !self.rows.is_empty() {
-            self.rows.insert(place, Line::Sport);
-        }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
@@ -162,7 +113,6 @@ impl Home {
             let place = BEFORE_GENRES.min(self.rows.len());
             self.rows.insert(place, Line::Genres(genres));
         }
-        self.put_sport();
         // The picture on screen stays while its title is still one of them.
         let shown = self.featured.get(self.hero).map(|title| title.id.clone());
         self.featured = featured(rows);
@@ -403,7 +353,7 @@ impl Home {
         let shown: Vec<_> = shown
             .into_iter()
             .map(|(n, at)| {
-                let row = self.rows[n].draw(&self.tonight, window, cx);
+                let row = self.rows[n].draw(window, cx);
                 row.absolute().top(pt(at)).left_0()
             })
             .collect();
@@ -429,49 +379,6 @@ impl Home {
                 ))
             })
     }
-}
-
-/// What deserves to be seen today: live first, then the best that begins before tomorrow morning.
-fn tonight(events: &[SportEvent], now: i64) -> Vec<SportEvent> {
-    let soon = |event: &&SportEvent| match event.status {
-        Status::Live => event.rank > 60.,
-        Status::Planned => event.starts_at.is_some_and(|at| at < now + TONIGHT),
-        Status::Over => false,
-    };
-    let known = |event: &&SportEvent| !matches!(event.shape, Shape::Show);
-    let mut best: Vec<&SportEvent> = events.iter().filter(soon).filter(known).collect();
-    best.sort_by(|a, b| b.rank.total_cmp(&a.rank));
-    best.into_iter().take(MATCHES).cloned().collect()
-}
-
-fn sport(events: &[SportEvent], window: &mut Window, cx: &mut App) -> Div {
-    let hide = prefs(cx).on(prefs::HIDE_SCORES);
-    let shape = tile::shape(cx);
-    let draw = |n: usize, window: &mut Window, cx: &mut App| {
-        let event = &events[n];
-        let id = ElementId::from(SharedString::from(format!("tonight-{}", event.id)));
-        let to = event.id.clone();
-        let open = move |window: &mut Window, cx: &mut App| {
-            shell::go(Route::Match(to.clone()), window, cx);
-        };
-        tile::tile(id, event, hide, open, window, cx).into_any_element()
-    };
-    let rail = ui::rail(
-        "tonight",
-        events.len(),
-        shape,
-        tile::WORDS,
-        draw,
-        window,
-        cx,
-    );
-    ui::row(
-        "tonight-row",
-        "Sport tonight",
-        Some(Route::Sport(None)),
-        rail,
-        cx,
-    )
 }
 
 /// In or out of "My list".

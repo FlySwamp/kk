@@ -18,11 +18,12 @@ Les données sont dans `%LOCALAPPDATA%\film`, ou dans le dossier donné par `FIL
 |---|---|
 | `src/engine.rs` | Démarre le moteur, lui pose les questions, écoute ses changements |
 | `src/first.rs` | Première ouverture : ajoute les addons de base, puis ceux de `addons.txt` |
+| `src/update.rs` | Nouvelle version : trouvée sur GitHub, vérifiée, mise à la place de celle-ci |
 | `src/shell.rs` | La fenêtre : barre du haut, pages, retour, petits messages |
 | `src/ui.rs`, `src/cards.rs` | Boutons, listes, défilement ; cartes et rangées |
 | `src/glass.rs` | Le verre : barre, bouton, groupe de choix avec sa goutte, interrupteur, curseur |
 | `src/words.rs` | Tous les mots : erreurs, noms des langues (donnés par Windows), noms des rangées sans le nom de l'addon |
-| `src/pictures.rs` | Affiches : gardées sur le disque, en mémoire à la taille dessinée |
+| `src/pictures.rs` | Affiches : gardées sur le disque (200 Mo au plus), en mémoire à la taille dessinée |
 | `src/prefs.rs` | Réglages propres à l'interface (lecteur, sous-titres, taille des affiches) |
 | `src/versions.rs` | Choix de la version, sur la fiche et dans le lecteur |
 | `src/pages/` | Une page par fichier. `sport/guide.rs` explique comment avoir le direct |

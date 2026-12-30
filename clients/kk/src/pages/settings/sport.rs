@@ -1,4 +1,4 @@
-//! The sports and the leagues shown everywhere: in the bar, on Home, on the Sport page. The addons
+//! The sports and the leagues shown everywhere: in the bar, on the Sport page. The addons
 //! have settings of their own: they say what can be played, and these say what is shown.
 
 use film_core::sport::{LeagueChoice, SPORTS, SportDay, is_known, leagues_of};

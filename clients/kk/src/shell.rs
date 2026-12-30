@@ -17,7 +17,7 @@ use crate::pages::{self, Section, TitlePage};
 use crate::player::{Ask, Player};
 use crate::prefs::Prefs;
 use crate::ui::{self, BAR, EDGE, pt, pts, ring};
-use crate::words;
+use crate::{update, words};
 
 const TOAST: Duration = Duration::from_secs(5);
 
@@ -38,8 +38,6 @@ pub enum Route {
     Home,
     /// What is on, or one sport.
     Sport(Option<SharedString>),
-    /// One event, in the large poster.
-    Match(String),
     /// All the teams, to follow some.
     Teams,
     Team(Arc<film_core::sport::Team>),
@@ -143,7 +141,7 @@ impl Room {
         match () {
             () if width >= (left + 108.) * 2. => Self::Plenty,
             // Home and Sport, then the tools.
-            () if width >= left + 440. => Self::Enough,
+            () if width >= left + 450. => Self::Enough,
             () => Self::Little,
         }
     }
@@ -193,6 +191,11 @@ pub fn close_player(window: &mut Window, cx: &mut App) {
     });
 }
 
+pub fn is_playing(cx: &App) -> bool {
+    let shell = cx.global::<TheShell>().0.upgrade();
+    shell.is_some_and(|shell| shell.read(cx).player.is_some())
+}
+
 /// A few words at the bottom of the window, for a moment.
 pub fn say(cx: &mut App, text: impl Into<SharedString>) {
     let text = text.into();
@@ -225,10 +228,7 @@ pub fn init(cx: &mut App) {
 
 /// The part of the bar a page belongs to: Home is on the left, Sport on the right.
 fn is_sport(route: &Route) -> bool {
-    matches!(
-        route,
-        Route::Sport(_) | Route::Match(_) | Route::Teams | Route::Team(_)
-    )
+    matches!(route, Route::Sport(_) | Route::Teams | Route::Team(_))
 }
 
 impl Shell {
@@ -548,12 +548,31 @@ impl Shell {
         left.children(tabs).children(more)
     }
 
-    fn right(&self, cx: &mut Context<Self>) -> Div {
+    fn right(&self, room: Room, cx: &mut Context<Self>) -> Div {
         let look = match self.in_sport() {
             true => Section::Sport,
             false => Section::Look,
         };
-        capsule()
+        let update = update::says(cx);
+        // In words when there is room for them.
+        let (words, short) = match room == Room::Plenty {
+            true => (update, None),
+            false => (None, update),
+        };
+        let words = words.map(|says| {
+            ui::go("update", Icon::Refresh, says, cx)
+                .h(pt(44.))
+                .px(pt(18.))
+                .text_size(pt(15.))
+                .on_click(|_, _, cx| update::go(cx))
+        });
+        let short = short.map(|says| {
+            ui::tool("update", Icon::Refresh, says, 22., cx)
+                .text_color(look::accent(cx))
+                .on_click(|_, _, cx| update::go(cx))
+        });
+        let tools = capsule()
+            .children(short)
             .child(
                 ui::tool("nav-search", Icon::Search, "Search", 22., cx)
                     .on_click(|_, window, cx| go(Route::Search, window, cx)),
@@ -565,7 +584,13 @@ impl Shell {
             .child(
                 ui::tool("nav-settings", Icon::Settings, "Settings", 22., cx)
                     .on_click(|_, window, cx| go(Route::Settings(Section::Player), window, cx)),
-            )
+            );
+        div()
+            .flex()
+            .items_center()
+            .gap(pt(10.))
+            .children(words.map(|words| div().occlude().child(words)))
+            .child(tools)
     }
 
     fn bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -626,7 +651,7 @@ impl Shell {
                         .child(div().occlude().child(world)),
                 ),
             })
-            .child(line().right(pt(EDGE)).child(self.right(cx)))
+            .child(line().right(pt(EDGE)).child(self.right(room, cx)))
             .children(window_buttons(window))
     }
 

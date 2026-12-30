@@ -93,7 +93,13 @@ impl TitlePage {
                 }
             }
             Event::LibraryChanged => this.load_state(cx),
-            Event::WatchingChanged { title_id, .. } if *title_id == this.id => this.load_state(cx),
+            Event::WatchingChanged { title_id, .. } if *title_id == this.id => {
+                // What was picked is watched: back to the one that follows.
+                if !this.choosing {
+                    this.picked = None;
+                }
+                this.load_state(cx);
+            }
             _ => {}
         });
         let mut page = Self {
@@ -207,6 +213,8 @@ impl TitlePage {
             return;
         };
         self.ready_for = Some(request.video_id.clone());
+        // Those of another episode.
+        self.versions = None;
         self.hunting = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(GLANCE).await;
             let _ = this.update(cx, |this, cx| {
@@ -282,11 +290,11 @@ impl TitlePage {
         cx.defer_in(window, move |_, window, cx| shell::play(wanted, window, cx));
     }
 
-    /// The versions of another episode.
+    /// An episode was clicked: which version, before anything plays. Two episodes do not have the
+    /// same ones.
     fn choose_for(&mut self, video: String, cx: &mut Context<Self>) {
         if self.video().as_ref() != Some(&video) {
             self.picked = Some(video);
-            self.versions = None;
             self.settle(cx);
         }
         self.choosing = true;
@@ -320,7 +328,8 @@ impl TitlePage {
 
     // ---- the first screen
 
-    fn buttons(&self, title: &Title, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// `Play S1 E2`, `Resume`...
+    fn play_words(&self) -> String {
         let video = self.video();
         let next = self.state.as_ref().and_then(|state| state.action.as_ref());
         let next = next.filter(|action| Some(&action.video_id) == video.as_ref());
@@ -328,11 +337,14 @@ impl TitlePage {
             let meta = self.meta.ready()?;
             meta.episodes.iter().find(|e| e.video_id == *video)
         });
-        let play = match (next, episode) {
+        match (next, episode) {
             (Some(action), _) => words::action(action),
             (None, Some(e)) => format!("Play {}", words::episode(e.season, e.episode)),
             (None, None) => "Play".to_owned(),
-        };
+        }
+    }
+
+    fn buttons(&self, title: &Title, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let listed = self.state.as_ref().is_some_and(|state| state.in_library);
         let liked = self.state.as_ref().and_then(|state| state.feedback) == Some(Feedback::Like);
         let heart = match liked {
@@ -345,7 +357,7 @@ impl TitlePage {
             .gap(pt(10.))
             .mt(pt(22.))
             .child(
-                ui::go("play", Icon::PlayFull, play, cx)
+                ui::go("play", Icon::PlayFull, self.play_words(), cx)
                     .on_click(cx.listener(|this, _, window, cx| this.play(window, cx))),
             )
             .child(self.version_button(window, cx))
@@ -479,7 +491,7 @@ impl TitlePage {
         })
     }
 
-    /// The page of the versions, above its button.
+    /// The page of the versions, over the buttons: it has its own to play.
     fn versions_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let wanted = if self.choosing { 1. } else { 0. };
         let shown = ui::eased("versions-shown", 0., wanted, 0.32, window, cx);
@@ -489,8 +501,10 @@ impl TitlePage {
         let versions = self.versions.clone()?;
         let room = f32::from(window.viewport_size().height) / f32::from(pts(1., window));
         let room = room.max(700.);
-        // Above the buttons, and lower when the window has no room for it.
-        let bottom = (BELOW + 62.).min(room - 540.).max(24.);
+        // Lower when the window has no room for it.
+        let bottom = BELOW.min(room - 602.).max(24.);
+        let play = cx.listener(|this, _: &ClickEvent, window, cx| this.play(window, cx));
+        let play = versions::play_button(self.play_words(), cx, play);
         let page = div()
             .id("versions-page")
             .role(Role::Dialog)
@@ -503,6 +517,7 @@ impl TitlePage {
             .opacity(shown.clamp(0., 1.))
             .child(glass(pts(26., window), Glass::Panel))
             .child(versions)
+            .child(play)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.choosing = false;
                 this.closed_at = Some(Instant::now());
@@ -772,14 +787,14 @@ impl TitlePage {
                     .child(face)
                     .when(coming.is_none(), |scene| scene.child(tools))
                     .when_some(about, |scene, text| scene.tooltip(ui::tip_about(text)))
-                    .on_click(move |_, window, cx| match coming {
+                    .on_click(move |_, _, cx| match coming {
                         Some(at) => {
                             shell::say(cx, format!("{says} comes out {}.", words::date(at)));
                         }
                         None => {
                             let video = video.clone();
                             let _ = played.update(cx, |this, cx| {
-                                this.play_video(video, None, window, cx);
+                                this.choose_for(video, cx);
                             });
                         }
                     }),
@@ -957,7 +972,7 @@ impl TitlePage {
     }
 }
 
-/// Under the mouse, on an episode: watched or not, and which version.
+/// Under the mouse, on an episode: watched or not.
 fn episode_tools(
     id: &SharedString,
     watched: bool,
@@ -978,8 +993,7 @@ fn episode_tools(
         true => "Not watched",
         false => "Mark as watched",
     };
-    let (marked, chosen) = (page.clone(), page.clone());
-    let (video, other) = (video.to_owned(), video.to_owned());
+    let (marked, video) = (page.clone(), video.to_owned());
     div()
         .absolute()
         .left(pt(8.))
@@ -996,13 +1010,6 @@ fn episode_tools(
             };
             let _ = marked.update(cx, |this, cx| this.mark(which, watched, cx));
         }))
-        .child(
-            tool("Choose the version", Icon::Tune).on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                let video = other.clone();
-                let _ = chosen.update(cx, |this, cx| this.choose_for(video, cx));
-            }),
-        )
 }
 
 #[derive(Clone)]

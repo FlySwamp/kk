@@ -4917,7 +4917,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kk"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "film-core",
@@ -4928,6 +4928,7 @@ dependencies = [
  "raw-window-handle",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tokio-util",
  "url",
