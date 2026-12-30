@@ -1,0 +1,60 @@
+[package]
+name = "kk"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "GPL-3.0-only"
+publish = false
+
+# Not a member of the backend's workspace: the backend also builds on a server without a screen.
+[workspace]
+exclude = ["vendor"]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[features]
+# Lets a script click in the real window and take pictures of it: see README.md.
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+chrono = "0.4.46"
+film-core = { path = "../../crates/film-core" }
+film-server = { path = "../../crates/film-server" }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+libloading = "0.9.1"
+raw-window-handle = "0.6.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["fs", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+url = "2.5.9"
+windows = { version = "0.62", features = ["Win32_Devices_Display", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[patch.crates-io]
+# Glass, and the interface above the video. See the README.md of each.
+gpui = { path = "vendor/gpui" }
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# As quick as the real one, without waiting five minutes for it: to measure.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

@@ -1,0 +1,68 @@
+<img src="assets/icon.svg" width="72" height="72" alt="">
+
+# KK
+
+Films, séries, anime et sport en direct sur Windows, avec tes propres addons Stremio.
+Tout est en Rust : l'interface, le moteur et le lecteur dans un seul programme.
+
+![Un film dans le lecteur](docs/lecteur.jpg)
+
+**KK ne contient aucun film, aucun lien et aucun addon.** Il lit seulement ce que tu ajoutes toi-même. À toi de respecter la loi de ton pays.
+
+## Installer
+
+1. Télécharge `KK.zip` dans la [dernière version](https://github.com/FlySwamp/kk/releases/latest).
+2. Décompresse-le sur le disque principal du PC. Depuis un disque USB, la première ouverture est plus lente.
+3. Ouvre `kk.exe`. Le fichier `libmpv-2.dll` doit rester à côté.
+
+Windows peut afficher « Windows a protégé votre ordinateur », car le programme n'est pas signé : *Informations complémentaires*, puis *Exécuter quand même*.
+
+Il faut Windows 10 ou 11, 64 bits. Essayé sur Windows 11 seulement. Le bouton HDR demande Windows 11 24H2.
+
+## Ajouter un addon
+
+*Settings → Addons*, colle le lien de l'addon, valide. Tu peux aussi tout reprendre d'un compte Stremio : *Settings → App → Import from Stremio*.
+
+> Le lien d'un addon contient souvent une clé personnelle. Ne le partage pas, même dans une capture d'écran.
+
+## Ce qu'il fait
+
+- La meilleure version est choisie seule, 4K HDR d'abord, et une version cassée est remplacée par la suivante.
+- Reprise où tu en étais, épisode suivant, passage de l'intro et du générique.
+- Sous-titres et voix dans ta langue, gardés pour toute la série.
+- Sport : les matchs du jour, le direct, tes équipes.
+- Debrid, facultatif : TorBox, Real-Debrid, AllDebrid, Premiumize.
+- Ce que tu regardes et tes réglages restent sur ton PC, dans `%LOCALAPPDATA%\film`.
+
+## Modifier KK
+
+Tout est là et tout se change. Il faut [Rust](https://rustup.rs) 1.101 ou plus, et les *Build Tools* C++ de Visual Studio.
+
+```bash
+git clone https://github.com/FlySwamp/kk
+cd kk/clients/kk
+# copie libmpv-2.dll, pris dans KK.zip, dans le dossier lib/
+cargo build --release
+```
+
+Copie ensuite `lib/libmpv-2.dll` à côté de `target/release/kk.exe`.
+
+| Je veux changer | C'est ici |
+|---|---|
+| Une page | `clients/kk/src/pages/` |
+| Le lecteur | `clients/kk/src/player/` |
+| Les couleurs, le verre, les icônes | `clients/kk/src/look.rs`, `glass.rs`, `icons.rs` |
+| Une erreur affichée, le nom d'une langue | `clients/kk/src/words.rs` |
+| Le choix de la meilleure version | `crates/film-core/src/playback/rank.rs` |
+| Un service debrid | `crates/film-core/src/services/debrid/` |
+
+- Avec une IA (Claude Code, Codex, Cursor...) : le guide pour elle est [`AGENTS.md`](AGENTS.md). Ouvre le dossier et demande.
+- L'application en détail, avec ses mesures : [`clients/kk`](clients/kk/README.md)
+- Le moteur seul, sur un serveur : [installation](docs/installation.md)
+- Faire une autre interface : [guide](docs/interface.md), [`openapi.json`](openapi.json), [client d'exemple](clients/typescript)
+
+## Licence
+
+[GPL-3.0](LICENSE) : tu peux utiliser, modifier et partager KK. Si tu partages ta version, partage aussi son code, sous la même licence.
+
+Merci à [mpv](https://mpv.io), [GPUI](https://gpui.rs), [Nuvio](https://github.com/NuvioMedia), [stremio-core](https://github.com/Stremio/stremio-core) et [librqbit](https://github.com/ikatson/rqbit). Le `libmpv-2.dll` de `KK.zip` vient de Nuvio Desktop : c'est mpv, au commit [`f6c116491`](https://github.com/mpv-player/mpv/commit/f6c116491). KK n'est lié ni à Stremio, ni aux services dont il montre le logo.

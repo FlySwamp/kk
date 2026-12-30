@@ -1,0 +1,18 @@
+{
+  "name": "film-client",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "generate": "openapi-typescript ../../openapi.json -o src/api.d.ts",
+    "typecheck": "tsc --noEmit",
+    "scenarios": "node src/demo.ts",
+    "test": "npm run typecheck && npm run scenarios"
+  },
+  "dependencies": { "openapi-fetch": "0.17.0" },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

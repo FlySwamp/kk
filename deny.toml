@@ -1,0 +1,40 @@
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+yanked = "deny"
+# Unmaintained, not vulnerable. The `Env` trait of stremio-core has chrono types in its signatures,
+# so it cannot be avoided. We only use it for that, and to read the dates of external services.
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "required by the Env trait of stremio-core" },
+    # It needs an element whose destructor panics. librqbit-utp only puts bytes in it, and we never
+    # turn uTP on. To remove once librqbit-utp takes ringbuf 0.5.
+    { id = "RUSTSEC-2026-0293", reason = "only bytes, in a part of librqbit that is not used" },
+]
+
+[licenses]
+unused-allowed-license = "allow"
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "GPL-3.0-only",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+# Both live in the stremio-core repository, whose root LICENSE is MIT.
+[[licenses.clarify]]
+crate = "stremio-derive"
+expression = "MIT"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stremio-watched-bitfield"
+expression = "MIT"
+license-files = []

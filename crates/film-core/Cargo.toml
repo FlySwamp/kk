@@ -1,0 +1,45 @@
+[package]
+name = "film-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes = "1.12.2"
+chacha20poly1305 = "0.11.0"
+chrono = { version = "0.4.46", default-features = false, features = ["now", "std"] }
+encoding_rs = "0.8.44"
+fs4 = { version = "1.1.1", default-features = false, features = ["sync"] }
+futures = "0.3.34"
+http = "1.6.0"
+keyring-core = "1.1.1"
+librqbit = { version = "9.1.0", default-features = false, features = ["default-tls", "disable-upload"] }
+percent-encoding = "2.3.2"
+rand = "0.10.5"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", features = ["brotli", "gzip", "json", "stream"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+stremio-core = { git = "https://github.com/Stremio/stremio-core", rev = "e0b1862fd4b5a1f5714dba4d824ead0f580e9372", features = ["derive", "env-future-send"] }
+thiserror = "2.0.24"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "process", "signal", "io-util", "net"] }
+tracing = "0.1.45"
+url = "2.5.9"
+utoipa = "6.0.0"
+
+[target."cfg(windows)".dependencies]
+windows-native-keyring-store = "1.1.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service-keyring-store = { version = "1.1.0", features = ["crypto-rust", "vendored"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.1", features = ["test-util"] }

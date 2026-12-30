@@ -1,0 +1,6655 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Film",
+    "description": "The engine of a movie and series app. It returns data and codes, never words, colors or layout.\n\n- Times are Unix milliseconds. Durations and positions are milliseconds.\n- `/v1` only grows: ignore the fields and the enum values you do not know.\n- Every error has the same shape. Choose what to display from `code`, never from `message`.\n- A `POST` sent again with the same `Idempotency-Key` header returns the first answer and does nothing twice.\n",
+    "version": "1"
+  },
+  "paths": {
+    "/v1/accounts": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Every service that can be connected.",
+        "operationId": "listAccounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{provider}": {
+      "put": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Connect an account. The key is checked first, and kept only if the service accepts it.",
+        "operationId": "connectAccount",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Provider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "accounts"
+        ],
+        "operationId": "disconnectAccount",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Provider"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/addons": {
+      "get": {
+        "tags": [
+          "addons"
+        ],
+        "summary": "Installed addons, in order.",
+        "operationId": "listAddons",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Addon"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "addons"
+        ],
+        "summary": "Add an addon by its link. The same link twice gives the same addon.",
+        "operationId": "addAddon",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAddon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Addon"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/addons/{id}": {
+      "delete": {
+        "tags": [
+          "addons"
+        ],
+        "operationId": "removeAddon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "addons"
+        ],
+        "summary": "Switch on or off, move, or give a new link.",
+        "operationId": "changeAddon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Addon"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/addons/{id}/refresh": {
+      "post": {
+        "tags": [
+          "addons"
+        ],
+        "summary": "Read the description of the addon again. Also done on its own once a day.",
+        "operationId": "refreshAddon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Addon"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/backup": {
+      "post": {
+        "tags": [
+          "backup"
+        ],
+        "summary": "Everything the user did, in one file to keep. No key, token or addon link is in it.",
+        "operationId": "makeBackup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/calendar": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Episodes of the followed series, by date: the ones in the list, and the ones being watched.",
+        "operationId": "getCalendar",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "A week ago when absent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "37 days after `from` when absent, 400 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Release"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/catalogs": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Everything that can be browsed, in the order of the addons.",
+        "operationId": "listCatalogs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Catalog"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/catalogs/{addon}/{type}/{id}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "operationId": "browseCatalog",
+        "parameters": [
+          {
+            "name": "addon",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "100 when absent, 200 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/client-state/{client}/{key}": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Something the interface kept.",
+        "operationId": "getClientState",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Keep any JSON value, 64 KB at most: a theme, the size of the posters...",
+        "operationId": "setClientState",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "operationId": "removeClientState",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/continue": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "What to watch now: videos left in the middle, and next episodes.",
+        "operationId": "listContinue",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "20 when absent, 50 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Continue"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/continue/{type}/{id}": {
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Take a title out of \"continue\" until it is watched again. Its history stays.",
+        "operationId": "dismissContinue",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Live changes, one JSON `Event` per message.",
+        "operationId": "streamEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/feedback/{type}/{id}": {
+      "put": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Say what you think of a title. The suggestions follow.",
+        "operationId": "setFeedback",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Opinion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "operationId": "removeFeedback",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "State of the backend. The only route that needs no token.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/history": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Everything watched, newest first.",
+        "operationId": "listHistory",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "50 when absent, 200 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "operationId": "clearHistory",
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/history/{type}/{id}": {
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Take a title out of the history, of \"continue\" and of the suggestions.",
+        "operationId": "forgetTitle",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/home": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "The home page. Rows that are empty, hidden or broken are left out. `content_updated` announces\nwhat arrives late.",
+        "operationId": "getHome",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/home/rows": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Every row there can be, in order, the hidden ones included.",
+        "operationId": "listHomeRows",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RowSetting"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Move, hide or rename rows. The changes are applied one after the other.",
+        "operationId": "changeHomeRows",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RowChange"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RowSetting"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/import/nuvio": {
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "The same from the data of Nuvio Desktop on the computer of the backend.",
+        "operationId": "importNuvio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuvioFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/import/stremio": {
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Brings what a Stremio account holds: watched, where it was left, the list and the addons.\nNothing about the account is kept. Importing again adds only what is new.",
+        "operationId": "importStremio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StremioAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/library": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "The list of the user, last added first.",
+        "operationId": "listLibrary",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Only this type: `movie`, `series`...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "50 when absent, 200 at most.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/library/{type}/{id}": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Whether a title is in the list: 204 when it is, 404 when it is not.",
+        "operationId": "isInLibrary",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Add to the list. Adding twice changes nothing.",
+        "operationId": "addToLibrary",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "operationId": "removeFromLibrary",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/media/{session}": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "The video itself, when it goes through the backend. Accepts `Range`. Needs no token: the\naddress, given by `/play`, is only valid for one day and for this playback.",
+        "operationId": "getMedia",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pass",
+            "in": "query",
+            "description": "Already in the address given by `/play`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/media/{session}/subtitles": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "One subtitle file, as WebVTT in UTF-8. Needs no token: the address is its own proof.",
+        "operationId": "getSubtitles",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pass",
+            "in": "query",
+            "description": "Already in the address given by the list of subtitles.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "original",
+            "in": "query",
+            "description": "The file as it is, only in UTF-8: to keep the styles of ASS.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meta/{type}/{id}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "The page of a title: description, seasons, episodes.",
+        "operationId": "getMeta",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/meta/{type}/{id}/more": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Cast, keywords, similar titles. From TMDB when an account is connected.",
+        "operationId": "getMoreMeta",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/More"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/play": {
+      "post": {
+        "tags": [
+          "play"
+        ],
+        "summary": "The play button. Answers with a video that really answers, or with the reason of each failure,\nwithin the time of the setting `playback.give_up_after` (15 seconds).",
+        "operationId": "play",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Playback"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/restore": {
+      "post": {
+        "tags": [
+          "backup"
+        ],
+        "summary": "Replaces what the user did by what a backup holds, all of it or nothing. Installed addons stay;\nthe others come back without their link.",
+        "description": "Send the file exactly as it was given: read and written again by a program, its numbers can\nchange shape, and it is then refused as damaged.",
+        "operationId": "restoreBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Backup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Search in all the addons. The ones that do not answer in time are listed in `problems`.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Only this type: `movie`, `series`...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/next": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "The next episode, when to offer it and whether it starts by itself. Its source is looked for a\nfew minutes before the end: `/play` then starts it at once.",
+        "operationId": "getNext",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Next"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/progress": {
+      "post": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "News of the player: every 10 seconds, and at each pause, jump and end. Sending one twice, late or\nin disorder does no harm.",
+        "operationId": "sendProgress",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Beat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/segments": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "The parts of the video that can be skipped: recap, intro, credits. Ask again after a jump\nbackwards: a part already passed is never skipped by itself a second time.",
+        "operationId": "listSegments",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ToSkip"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/stop": {
+      "post": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "The user left the player. A video served by the backend stops being served.",
+        "operationId": "stopSession",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Stop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/subtitles": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "Subtitles for a playback, the best first: those that came with the source and those of the\naddons. Subtitles inside the video are not listed: the player knows them.",
+        "operationId": "listSubtitles",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subtitles"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/torrent": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "How the torrent being watched is doing: to explain a wait. `not_found` when the video does not come\nfrom the people who share it.",
+        "operationId": "getTorrent",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sharing"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{session}/tracks": {
+      "put": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Keep the sound and the subtitles chosen in the player. `/play` gives them back for every episode\nof the title, and prefers sources in this language.",
+        "operationId": "setTracks",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tracks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "The value of every setting, by id.",
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Change some settings, by id. `null` gives back the default value. One wrong value, and nothing\nchanges.",
+        "operationId": "changeSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/settings/schema": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "What the settings are: enough to build a menu.",
+        "operationId": "describeSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Setting"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sources/{type}/{video_id}": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "The sources of a video, tidied up: a shelf for each quality, no duplicates, three simple choices\nfor each language, and filters. `/play` with the `source_id` of one plays it.",
+        "operationId": "listSources",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title_id",
+            "in": "query",
+            "description": "Id of the series, when `video_id` does not start with it.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "wait_ms",
+            "in": "query",
+            "description": "How long to wait for the addons: 8 seconds when absent, 20 at most, 0 for what is known now.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shelves"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport": {
+      "get": {
+        "tags": [
+          "sport"
+        ],
+        "summary": "What is on and what comes. A source that fails is named in `problems`, the others are given.\n`sport_changed` and `content_updated` announce what arrives later.",
+        "operationId": "getSport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportDay"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport/competitions": {
+      "get": {
+        "tags": [
+          "sport"
+        ],
+        "operationId": "listCompetitions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Competition"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport/f1/drivers": {
+      "get": {
+        "tags": [
+          "sport"
+        ],
+        "operationId": "listDrivers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Driver"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport/f1/standing": {
+      "get": {
+        "tags": [
+          "sport"
+        ],
+        "summary": "The order of the session on now, or of the last one.",
+        "operationId": "getStanding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Standing"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport/teams": {
+      "get": {
+        "tags": [
+          "sport"
+        ],
+        "operationId": "listTeams",
+        "parameters": [
+          {
+            "name": "competition",
+            "in": "query",
+            "description": "The `id` of a competition.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of the name of a team.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Team"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sport/teams/{id}": {
+      "put": {
+        "tags": [
+          "sport"
+        ],
+        "summary": "The id holds a `/`: write it `%2F`.",
+        "operationId": "followTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "sport"
+        ],
+        "operationId": "unfollowTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/state/{type}/{id}": {
+      "get": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "What the user did with a title: what its play button does, the episodes watched, the opinion.",
+        "operationId": "getTitleState",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/streams/{type}/{video_id}": {
+      "get": {
+        "tags": [
+          "play"
+        ],
+        "summary": "Sources of a video, addon by addon, as soon as each one answers.",
+        "description": "Also worth calling when a title page opens: `/play` then uses what was found.",
+        "operationId": "streamSources",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamsMessage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/watched/{type}/{id}": {
+      "put": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "Mark as watched a video, a season, or everything that is out.",
+        "operationId": "markWatched",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Which"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "watching"
+        ],
+        "summary": "As if a video, a season or the whole title had never been opened.",
+        "operationId": "unmarkWatched",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "required": [
+          "provider",
+          "kind",
+          "connected"
+        ],
+        "properties": {
+          "checked_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "End of the subscription, when the service tells."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Code",
+                "description": "Why its last request failed. Absent when it went well."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        }
+      },
+      "AccountKey": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountKind": {
+        "type": "string",
+        "enum": [
+          "debrid",
+          "metadata"
+        ]
+      },
+      "Action": {
+        "type": "object",
+        "description": "Something to play, and where from.",
+        "required": [
+          "kind",
+          "video_id"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Only for `resume`.",
+            "minimum": 0
+          },
+          "released_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "video_id": {
+            "type": "string",
+            "description": "To give to `/play`."
+          }
+        }
+      },
+      "ActionKind": {
+        "type": "string",
+        "enum": [
+          "start",
+          "resume",
+          "next",
+          "again"
+        ]
+      },
+      "Addon": {
+        "type": "object",
+        "description": "An installed addon. Its link is a secret and never leaves the backend.",
+        "required": [
+          "id",
+          "position",
+          "enabled",
+          "name",
+          "version",
+          "resources",
+          "types",
+          "configurable",
+          "needs_link",
+          "added_at",
+          "refreshed_at"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configurable": {
+            "type": "boolean",
+            "description": "It has a page where its options are chosen."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_link": {
+            "type": "boolean",
+            "description": "Restored from a backup without its link: send the link again with `PATCH`."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lower comes first, everywhere addons are compared.",
+            "minimum": 0
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Code",
+                "description": "Why its last request failed. Absent when it went well."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refreshed_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it can give: `catalog`, `meta`, `stream`, `subtitles`."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`movie`, `series`, and any other type the addon invents."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "AddonChanges": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Replaces the link, for instance after changing the options of the addon on its website."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "New place in the list, from 0.",
+            "minimum": 0
+          }
+        }
+      },
+      "AddonProblem": {
+        "type": "object",
+        "required": [
+          "addon_id",
+          "code"
+        ],
+        "properties": {
+          "addon_id": {
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          }
+        }
+      },
+      "AskedAddon": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Attempt": {
+        "type": "object",
+        "description": "A source that does not play, and why. Without `source_id`, a whole addon that did not answer.",
+        "required": [
+          "addon_name",
+          "code"
+        ],
+        "properties": {
+          "addon_name": {
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Audio": {
+        "type": "string",
+        "enum": [
+          "atmos",
+          "true_hd",
+          "dts_x",
+          "dts_hd_ma",
+          "dts_hd",
+          "dts",
+          "flac",
+          "pcm",
+          "dd_plus",
+          "dd",
+          "opus",
+          "aac",
+          "mp3"
+        ]
+      },
+      "Backup": {
+        "type": "object",
+        "required": [
+          "format",
+          "version",
+          "created_at",
+          "app_version",
+          "checksum",
+          "content"
+        ],
+        "properties": {
+          "app_version": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string",
+            "description": "SHA-256 of `content`, to notice a damaged file."
+          },
+          "content": {
+            "type": "string",
+            "description": "JSON, as text: a program that reads this file and writes it again does not change it."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string",
+            "description": "Always `film-backup`."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Beat": {
+        "type": "object",
+        "description": "News of a player: every 10 seconds, and at each pause, jump and stop. For a jump, send one just\nbefore and one just after.",
+        "required": [
+          "n",
+          "at_ms",
+          "position_ms",
+          "state"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds since the playback started, pauses included, by a clock that never goes back.",
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "0 when the player does not know it yet.",
+            "minimum": 0
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1, 2, 3... for this playback. A message sent again keeps its number.",
+            "minimum": 1
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "speed": {
+            "type": "number",
+            "format": "double",
+            "description": "1 when absent."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlayerState"
+          },
+          "touched": {
+            "type": "boolean",
+            "description": "The user did something since the last message: somebody is there."
+          }
+        }
+      },
+      "Bout": {
+        "type": "object",
+        "required": [
+          "fighters"
+        ],
+        "properties": {
+          "fighters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fighter"
+            }
+          },
+          "rounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "weight_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Catalog": {
+        "type": "object",
+        "description": "Something to browse.",
+        "required": [
+          "addon_id",
+          "addon_name",
+          "type",
+          "id",
+          "name",
+          "searchable",
+          "only_search",
+          "filters"
+        ],
+        "properties": {
+          "addon_id": {
+            "type": "string"
+          },
+          "addon_name": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "only_search": {
+            "type": "boolean",
+            "description": "Cannot be opened without `search`."
+          },
+          "searchable": {
+            "type": "boolean",
+            "description": "Accepts `search`."
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogRef": {
+        "type": "object",
+        "required": [
+          "addon_id",
+          "addon_name",
+          "type",
+          "id"
+        ],
+        "properties": {
+          "addon_id": {
+            "type": "string"
+          },
+          "addon_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "Channels": {
+        "type": "string",
+        "enum": [
+          "mono",
+          "stereo",
+          "surround51",
+          "surround61",
+          "surround71"
+        ]
+      },
+      "Choice": {
+        "type": "object",
+        "description": "Three ways to watch in one language. Two of them can be the same source.",
+        "required": [
+          "language",
+          "best_picture",
+          "lighter",
+          "smallest"
+        ],
+        "properties": {
+          "best_picture": {
+            "type": "string",
+            "description": "Ids to give to `/play` as `source_id`."
+          },
+          "language": {
+            "type": "string",
+            "description": "As in `languages` of a source."
+          },
+          "lighter": {
+            "type": "string",
+            "description": "One step below: for a slower connection."
+          },
+          "smallest": {
+            "type": "string"
+          }
+        }
+      },
+      "Code": {
+        "type": "string",
+        "description": "Stable error codes. Never rename one: add a new one instead.",
+        "enum": [
+          "invalid_request",
+          "unauthorized",
+          "forbidden_origin",
+          "not_found",
+          "too_large",
+          "upstream_timeout",
+          "upstream_unreachable",
+          "upstream_rate_limited",
+          "upstream_error",
+          "upstream_invalid",
+          "upstream_too_large",
+          "upstream_paused",
+          "blocked_address",
+          "addon_invalid",
+          "addon_needs_configuration",
+          "addon_needs_link",
+          "backup_damaged",
+          "account_key_invalid",
+          "account_plan_insufficient",
+          "account_limit_reached",
+          "debrid_missing",
+          "not_cached",
+          "nobody_shares",
+          "file_not_found",
+          "source_refused",
+          "source_unsupported",
+          "device_unsupported",
+          "wrong_episode",
+          "hidden_by_settings",
+          "link_dead",
+          "no_sources",
+          "all_sources_failed",
+          "session_gone",
+          "storage_full",
+          "storage_corrupt",
+          "storage_error",
+          "key_unavailable",
+          "internal"
+        ]
+      },
+      "Codec": {
+        "type": "string",
+        "enum": [
+          "av1",
+          "hevc",
+          "h264",
+          "vp9",
+          "vc1",
+          "mpeg2",
+          "xvid"
+        ]
+      },
+      "Competition": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "sport"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sport": {
+            "type": "string"
+          }
+        }
+      },
+      "Continue": {
+        "type": "object",
+        "description": "One title of \"continue\".",
+        "required": [
+          "title",
+          "action",
+          "playing",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action",
+            "description": "`resume` or `next`."
+          },
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Last time it was watched."
+          },
+          "playing": {
+            "type": "boolean",
+            "description": "A player is showing it right now."
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "Corner": {
+        "type": "object",
+        "required": [
+          "number",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Device": {
+        "type": "object",
+        "description": "What the device can show. Announced with each request: the backend knows no device.\nAn absent list means \"no idea\": nothing is refused for that reason.",
+        "properties": {
+          "audio": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Audio"
+            }
+          },
+          "hdr": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Hdr"
+            },
+            "description": "Empty for a screen without HDR."
+          },
+          "max_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lines of the screen: 1080, 2160...",
+            "minimum": 0
+          },
+          "video": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Codec"
+            }
+          }
+        }
+      },
+      "Driver": {
+        "type": "object",
+        "required": [
+          "number",
+          "name",
+          "team",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "picture": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team": {
+            "type": "string"
+          }
+        }
+      },
+      "Episode": {
+        "type": "object",
+        "required": [
+          "video_id",
+          "name"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Out of 10."
+          },
+          "released_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "video_id": {
+            "type": "string",
+            "description": "To give to `/streams` and `/play`."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "description": "The only shape of an error in this API.",
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "request_id"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "description": "Only for `/play`: every source tried or put aside, and why."
+          },
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          },
+          "message": {
+            "type": "string",
+            "description": "For developers. Interfaces choose their own words from `code`."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Also in the logs of the backend."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "The same request may work later."
+          }
+        }
+      },
+      "Event": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Some events were missed: reload everything on screen.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "resync"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An addon was added, changed, removed, broke down or works again.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "addons_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An account was connected, removed, refused or works again.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "accounts_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "settings_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "My list or an opinion changed.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "library_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A followed team changed, or something of sport that was late has arrived.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "sport_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A video of this title was started, left, finished, marked or forgotten.",
+            "required": [
+              "title_type",
+              "title_id",
+              "type"
+            ],
+            "properties": {
+              "title_id": {
+                "type": "string"
+              },
+              "title_type": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "watching_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Episodes of a series the user follows came out. Said once.",
+            "required": [
+              "title_type",
+              "title_id",
+              "video_id",
+              "count",
+              "type"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "title_id": {
+                "type": "string"
+              },
+              "title_type": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_episodes"
+                ]
+              },
+              "video_id": {
+                "type": "string",
+                "description": "The first of them."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A newer answer replaced the one given from the cache: ask this route again.",
+            "required": [
+              "path",
+              "type"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "content_updated"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Something changed. Interfaces reload what they show; an event never carries all the data."
+      },
+      "Feedback": {
+        "type": "string",
+        "enum": [
+          "like",
+          "dislike",
+          "not_for_me"
+        ]
+      },
+      "Fighter": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "left",
+          "right"
+        ],
+        "properties": {
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Two letters, lower case."
+          },
+          "id": {
+            "type": "string"
+          },
+          "left": {
+            "type": "string",
+            "description": "Full-body picture facing right, to stand on the left."
+          },
+          "name": {
+            "type": "string"
+          },
+          "record": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Wins, losses, draws: `22-4-0`."
+          },
+          "right": {
+            "type": "string",
+            "description": "Full-body picture facing left, to stand on the right."
+          }
+        }
+      },
+      "Filter": {
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "Filters": {
+        "type": "object",
+        "required": [
+          "kinds",
+          "languages",
+          "addons"
+        ],
+        "properties": {
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          }
+        }
+      },
+      "Format": {
+        "type": "string",
+        "enum": [
+          "file",
+          "hls"
+        ]
+      },
+      "Group": {
+        "type": "string",
+        "enum": [
+          "playback",
+          "subtitles",
+          "home",
+          "sport",
+          "accounts",
+          "advanced"
+        ]
+      },
+      "Hdr": {
+        "type": "string",
+        "enum": [
+          "dolby_vision",
+          "hdr10_plus",
+          "hdr10",
+          "hdr",
+          "hlg"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "uptime_ms"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `ok`: a backend that is not well does not answer.",
+            "example": "ok"
+          },
+          "uptime_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "description": "One playback, or one video marked as watched.",
+        "required": [
+          "title",
+          "video_id",
+          "at",
+          "position_ms",
+          "duration_ms",
+          "finished",
+          "by_hand"
+        ],
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "by_hand": {
+            "type": "boolean",
+            "description": "Marked by the user, without playing it here."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "description": "Newest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To send back as `cursor` for the next page. Absent at the end."
+          }
+        }
+      },
+      "Home": {
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            }
+          }
+        }
+      },
+      "Imported": {
+        "type": "object",
+        "description": "What came in.",
+        "required": [
+          "watched",
+          "in_progress",
+          "listed",
+          "addons",
+          "addons_refused",
+          "unknown_series"
+        ],
+        "properties": {
+          "addons": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "addons_refused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addons that could not be added, by name."
+          },
+          "in_progress": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "listed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unknown_series": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Series whose episodes could not be read: no addon knows them.",
+            "minimum": 0
+          },
+          "watched": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "action": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Action",
+                "description": "What to play, for `continue` and `new_episodes`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Why",
+                "description": "Why it is suggested, for `for_you`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "Kind": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "`true` or `false`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "toggle"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One of these words.",
+            "required": [
+              "options",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "choice"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Any of these words, or none.",
+            "required": [
+              "options",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "several"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A whole number.",
+            "required": [
+              "min",
+              "max",
+              "unit",
+              "zero_is_off",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              },
+              "max": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "min": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit"
+              },
+              "zero_is_off": {
+                "type": "boolean",
+                "description": "0 means \"no limit\", or \"never\"."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Languages, the preferred one first: `en`, `fr`, `fr-FR`, `fr-CA`..., or `original`.",
+            "required": [
+              "max",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "languages"
+                ]
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One language, as `en` or `fr-FR`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "language"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "vff",
+          "true_french",
+          "vfi",
+          "vf2",
+          "vfq",
+          "french",
+          "multi",
+          "vostfr",
+          "vo",
+          "english",
+          "spanish",
+          "italian",
+          "german",
+          "portuguese",
+          "japanese",
+          "korean",
+          "chinese",
+          "hindi",
+          "russian",
+          "arabic",
+          "turkish",
+          "polish",
+          "dutch",
+          "ukrainian"
+        ]
+      },
+      "LibraryItem": {
+        "type": "object",
+        "required": [
+          "title",
+          "added_at",
+          "watched",
+          "started"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "started": {
+            "type": "boolean",
+            "description": "Started, but not finished."
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "watched": {
+            "type": "boolean",
+            "description": "Watched to the end: the movie, or every episode that is out."
+          }
+        }
+      },
+      "LibraryPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryItem"
+            },
+            "description": "Last added first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To send back as `cursor` for the next page. Absent at the end."
+          }
+        }
+      },
+      "Meta": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Title"
+          },
+          {
+            "type": "object",
+            "required": [
+              "cast",
+              "directors",
+              "writers",
+              "trailers",
+              "seasons",
+              "episodes",
+              "default_video_id",
+              "live"
+            ],
+            "properties": {
+              "awards": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "As written by the addon: `Won 16 Primetime Emmys. 172 wins & 269 nominations total`."
+              },
+              "cast": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "default_video_id": {
+                "type": "string",
+                "description": "What to play when there are no episodes."
+              },
+              "directors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ended": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "No more episodes will come. Absent when unknown, and for a movie."
+              },
+              "episodes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Episode"
+                },
+                "description": "In the same order. Empty for a movie."
+              },
+              "live": {
+                "type": "boolean"
+              },
+              "seasons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Season"
+                },
+                "description": "In order, specials (season 0) last."
+              },
+              "tmdb_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "minimum": 0
+              },
+              "trailers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "YouTube ids."
+              },
+              "writers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "description": "The page of a title."
+      },
+      "More": {
+        "type": "object",
+        "description": "What completes a title page. Asked apart, so that the page itself never waits for it.",
+        "required": [
+          "keywords",
+          "cast",
+          "directors",
+          "similar",
+          "from_tmdb"
+        ],
+        "properties": {
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "certification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "directors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from_tmdb": {
+            "type": "boolean",
+            "description": "The data comes from TMDB, whose terms ask to say so."
+          },
+          "imdb_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "original_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Title"
+            }
+          },
+          "tmdb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "NewAddon": {
+        "type": "object",
+        "required": [
+          "link"
+        ],
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "`https://` or `stremio://` link. A page ending in `/configure` works too."
+          }
+        }
+      },
+      "Next": {
+        "type": "object",
+        "description": "The episode after the one being played.",
+        "required": [
+          "ask_still_watching",
+          "ready"
+        ],
+        "properties": {
+          "ask_still_watching": {
+            "type": "boolean",
+            "description": "Several episodes played without anybody touching anything: ask before going on."
+          },
+          "countdown_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "It starts by itself once offered for this long. Absent: only when the user asks.",
+            "minimum": 0
+          },
+          "episode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Episode",
+                "description": "Absent after the last one, and for a movie."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Its source is already found."
+          },
+          "show_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "From which position to offer it. Absent while the duration is unknown.",
+            "minimum": 0
+          }
+        }
+      },
+      "NuvioFolder": {
+        "type": "object",
+        "properties": {
+          "addons": {
+            "type": "boolean",
+            "description": "Also install its addons. True when absent."
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where Nuvio keeps its data, on the computer of the backend. Its usual place when absent."
+          },
+          "profile": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 when absent.",
+            "minimum": 0
+          }
+        }
+      },
+      "Obstacle": {
+        "type": "string",
+        "enum": [
+          "needs_debrid",
+          "needs_browser",
+          "not_supported"
+        ]
+      },
+      "OneLanguage": {
+        "type": "object",
+        "required": [
+          "language",
+          "preferred",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subtitle"
+            },
+            "description": "The one to show first: made for this file when there is one."
+          },
+          "language": {
+            "type": "string",
+            "description": "`en`, `fr`, `pt-BR`..."
+          },
+          "preferred": {
+            "type": "boolean",
+            "description": "The user asked for this language in the settings."
+          }
+        }
+      },
+      "Opinion": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/Feedback"
+          }
+        }
+      },
+      "Origin": {
+        "type": "string",
+        "description": "Declared best to worst.",
+        "enum": [
+          "bluray_remux",
+          "bluray",
+          "web_dl",
+          "webrip",
+          "hdrip",
+          "dvdrip",
+          "hdtv",
+          "screener",
+          "telecine",
+          "telesync",
+          "cam"
+        ]
+      },
+      "Page": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Title"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To send back as `cursor` for the next page. Absent at the end."
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "character": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PlayRequest": {
+        "type": "object",
+        "required": [
+          "type",
+          "video_id"
+        ],
+        "properties": {
+          "autoplay": {
+            "type": "boolean",
+            "description": "Started by itself after the previous episode, not by the user."
+          },
+          "device": {
+            "$ref": "#/components/schemas/Device"
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sources that the player could not read: the next best one is chosen."
+          },
+          "relay": {
+            "type": "boolean",
+            "description": "Always go through the backend, which then renews a dead link by itself."
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plays exactly this source, and no other if it fails."
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Id of the movie or of the series. Useful when `video_id` does not start with it."
+          },
+          "type": {
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        }
+      },
+      "Playback": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "url",
+          "relayed",
+          "format",
+          "source",
+          "reasons",
+          "failed",
+          "tracks",
+          "voices"
+        ],
+        "properties": {
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "description": "Better placed sources that did not work."
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "description": "Why this source."
+          },
+          "relayed": {
+            "type": "boolean"
+          },
+          "resume": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Resume",
+                "description": "Where the user left this video. Absent to start from the beginning."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "tracks": {
+            "$ref": "#/components/schemas/Tracks",
+            "description": "Sound and subtitles to start with: the ones chosen before for this title, else the ones of\nthe settings."
+          },
+          "url": {
+            "type": "string",
+            "description": "To give to the player. Resolve it against the address of this API: it is relative when the\nvideo goes through the backend."
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages of the sound to look for in the video, best first: the one chosen before, those of\nthe settings, then the one the title was made in. A video often starts with another voice."
+          }
+        }
+      },
+      "Player": {
+        "type": "object",
+        "required": [
+          "name",
+          "picture"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "picture": {
+            "type": "string"
+          }
+        }
+      },
+      "PlayerState": {
+        "type": "string",
+        "enum": [
+          "playing",
+          "paused",
+          "ended",
+          "stopped"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "description": "Where a playback stands.",
+        "required": [
+          "position_ms",
+          "duration_ms",
+          "watched_ms",
+          "finished"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "finished": {
+            "type": "boolean",
+            "description": "Counts as watched."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "watched_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Really watched since the video was last finished, each part counted once.",
+            "minimum": 0
+          }
+        }
+      },
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "torbox",
+          "real_debrid",
+          "premiumize",
+          "all_debrid",
+          "tmdb"
+        ]
+      },
+      "Race": {
+        "type": "object",
+        "required": [
+          "circuit",
+          "sprint",
+          "sessions"
+        ],
+        "properties": {
+          "circuit": {
+            "type": "string"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Two letters, lower case."
+          },
+          "laps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "length_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "picture": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "round": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Absent for the tests before the season.",
+            "minimum": 0
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "sprint": {
+            "type": "boolean"
+          },
+          "track": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Track"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Reason": {
+        "type": "string",
+        "description": "Why a source was chosen.",
+        "enum": [
+          "asked_by_user",
+          "same_as_last_time",
+          "prepared",
+          "same_as_previous_episode",
+          "preferred_language",
+          "best_resolution",
+          "hdr",
+          "best_available"
+        ]
+      },
+      "Release": {
+        "type": "object",
+        "description": "An episode of a series the user follows.",
+        "required": [
+          "title",
+          "episode",
+          "watched"
+        ],
+        "properties": {
+          "episode": {
+            "$ref": "#/components/schemas/Episode"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "watched": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Restored": {
+        "type": "object",
+        "description": "What came back.",
+        "required": [
+          "viewings",
+          "titles_decided",
+          "settings",
+          "addons",
+          "addons_without_link"
+        ],
+        "properties": {
+          "addons": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "addons_without_link": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Addons whose link must be given again.",
+            "minimum": 0
+          },
+          "settings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "titles_decided": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "viewings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Resume": {
+        "type": "object",
+        "required": [
+          "position_ms",
+          "ask"
+        ],
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "The user wants to be asked first."
+          },
+          "position_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Row": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "renamed",
+          "items"
+        ],
+        "properties": {
+          "because": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Title",
+                "description": "Only for `because`: the title it comes from."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "catalog": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogRef",
+                "description": "Only for `catalog`: where the rest of it is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable: to give to `PATCH /home/rows`."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RowKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one the user chose, else the one of the addon for a catalog. Absent for the others: the\ninterface has its own words."
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "`name` is the one the user chose."
+          }
+        }
+      },
+      "RowChange": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "hidden": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An empty name gives back the usual one."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "New place among all the rows, from 0.",
+            "minimum": 0
+          }
+        }
+      },
+      "RowKind": {
+        "type": "string",
+        "enum": [
+          "continue",
+          "new_episodes",
+          "pick_titles",
+          "for_you",
+          "because",
+          "library",
+          "trending",
+          "catalog"
+        ]
+      },
+      "RowSetting": {
+        "type": "object",
+        "description": "A row and what the user decided about it.",
+        "required": [
+          "id",
+          "kind",
+          "renamed",
+          "hidden"
+        ],
+        "properties": {
+          "catalog": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogRef",
+                "description": "Only for `catalog`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RowKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "`name` is the one the user chose."
+          }
+        }
+      },
+      "SearchResults": {
+        "type": "object",
+        "required": [
+          "items",
+          "problems"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Title"
+            },
+            "description": "Best first, without duplicates."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonProblem"
+            },
+            "description": "Addons that could not answer."
+          }
+        }
+      },
+      "Season": {
+        "type": "object",
+        "required": [
+          "number",
+          "episode_count"
+        ],
+        "properties": {
+          "episode_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "description": "A part of a video that can be skipped. Milliseconds.",
+        "required": [
+          "kind",
+          "start_ms",
+          "end_ms"
+        ],
+        "properties": {
+          "end_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "start_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SegmentKind": {
+        "type": "string",
+        "enum": [
+          "recap",
+          "intro",
+          "credits",
+          "after_credits"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "description": "A practice, a qualifying, a race.",
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at"
+        ],
+        "properties": {
+          "ends_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Setting": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Kind"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "group",
+              "default"
+            ],
+            "properties": {
+              "default": {},
+              "group": {
+                "$ref": "#/components/schemas/Group"
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable."
+              }
+            }
+          }
+        ],
+        "description": "One setting, with all that is needed to show it. Its words belong to the interface."
+      },
+      "Settings": {
+        "type": "object",
+        "description": "The value of every setting, by id.",
+        "additionalProperties": {},
+        "propertyNames": {
+          "type": "string"
+        }
+      },
+      "Shape": {
+        "type": "string",
+        "enum": [
+          "poster",
+          "landscape",
+          "square"
+        ]
+      },
+      "Sharing": {
+        "type": "object",
+        "description": "How a torrent is doing, to explain a wait.",
+        "required": [
+          "people",
+          "bytes_per_second",
+          "downloaded_bytes",
+          "size_bytes"
+        ],
+        "properties": {
+          "bytes_per_second": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "downloaded_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "people": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The ones we are connected to.",
+            "minimum": 0
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the video.",
+            "minimum": 0
+          }
+        }
+      },
+      "Shelf": {
+        "type": "object",
+        "required": [
+          "id",
+          "hdr",
+          "ready",
+          "sources"
+        ],
+        "properties": {
+          "hdr": {
+            "type": "boolean"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lines of the picture. Absent for `low` and `unknown`.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "Such as `2160_hdr`, `2160`, `1080_hdr`, `1080`, `720`, or `low` and `unknown`."
+          },
+          "largest_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "ready": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of them play at once.",
+            "minimum": 0
+          },
+          "smallest_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "description": "The best first."
+          }
+        }
+      },
+      "Shelves": {
+        "type": "object",
+        "required": [
+          "complete",
+          "choices",
+          "shelves",
+          "filters",
+          "hidden",
+          "duplicates",
+          "problems"
+        ],
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "description": "Enough for most people: up to three languages, the preferred one first."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Every addon answered. Else ask again a little later: `/streams` tells when one answers."
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The same files offered again by other addons.",
+            "minimum": 0
+          },
+          "filters": {
+            "$ref": "#/components/schemas/Filters",
+            "description": "What can be filtered, and how many sources each filter keeps."
+          },
+          "hidden": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Left out because of the settings, such as recordings made in a cinema.",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonProblem"
+            },
+            "description": "Addons that could not answer."
+          },
+          "shelves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shelf"
+            },
+            "description": "Every source, the best picture first. No shelf is empty."
+          }
+        }
+      },
+      "Side": {
+        "type": "object",
+        "required": [
+          "team"
+        ],
+        "properties": {
+          "score": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent before the start."
+          },
+          "team": {
+            "$ref": "#/components/schemas/Team"
+          }
+        }
+      },
+      "Skip": {
+        "type": "string",
+        "enum": [
+          "automatic",
+          "button",
+          "off"
+        ]
+      },
+      "Source": {
+        "type": "object",
+        "description": "One way to play a video.",
+        "required": [
+          "id",
+          "addon_id",
+          "addon_name",
+          "kind",
+          "release"
+        ],
+        "properties": {
+          "addon_id": {
+            "type": "string"
+          },
+          "addon_name": {
+            "type": "string"
+          },
+          "binge_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sources of the same group have the same quality from one episode to the next."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The same source keeps the same id, even after a restart."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As written by the addon, often on several lines."
+          },
+          "obstacle": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Obstacle",
+                "description": "Why `/play` cannot use it. Absent when it can."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for `external` and `web_page`: to open in a browser."
+          },
+          "ready": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Plays at once. Absent when unknown."
+          },
+          "release": {
+            "$ref": "#/components/schemas/Release",
+            "description": "What the names say about the video."
+          },
+          "seeders": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "People who share the torrent, when the addon says it.",
+            "minimum": 0
+          },
+          "youtube_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for `youtube`."
+          }
+        }
+      },
+      "SourceKind": {
+        "type": "string",
+        "enum": [
+          "direct",
+          "torrent",
+          "youtube",
+          "external",
+          "web_page",
+          "archive",
+          "usenet",
+          "unknown"
+        ]
+      },
+      "SportDay": {
+        "type": "object",
+        "required": [
+          "events",
+          "followed",
+          "sports",
+          "problems"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SportEvent"
+            },
+            "description": "Live first, then by start."
+          },
+          "followed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Team"
+            },
+            "description": "In the order they were followed."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sources that could not answer, with the reason."
+          },
+          "sports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those to offer, in the order of `SPORTS`: neither turned off nor empty."
+          }
+        }
+      },
+      "SportEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "sport",
+          "league",
+          "name",
+          "status",
+          "shape",
+          "rank",
+          "mine"
+        ],
+        "properties": {
+          "clock": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "While live: `63'`, `P2 12:41`, `Q3 4:10`, or the name of the session of a Grand Prix."
+          },
+          "id": {
+            "type": "string"
+          },
+          "league": {
+            "type": "string"
+          },
+          "league_logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "A followed team plays."
+          },
+          "name": {
+            "type": "string"
+          },
+          "picture": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one of the sport addon."
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rank": {
+            "type": "number",
+            "format": "double",
+            "description": "The higher, the more it deserves to be shown first."
+          },
+          "shape": {
+            "$ref": "#/components/schemas/SportShape"
+          },
+          "sport": {
+            "type": "string",
+            "description": "`football`, `basketball`, `american_football`, `hockey`, `baseball`, `motor_sports`,\n`fight`, `tennis`, `rugby`, `golf`, `darts`, `cricket`, `volleyball` or `other`."
+          },
+          "starts_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "watch": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Title",
+                "description": "What the sport addon plays for it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SportShape": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "home",
+              "away",
+              "shape"
+            ],
+            "properties": {
+              "away": {
+                "$ref": "#/components/schemas/Side"
+              },
+              "home": {
+                "$ref": "#/components/schemas/Side"
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "duel"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "card",
+              "numbered",
+              "shape"
+            ],
+            "properties": {
+              "card": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Bout"
+                },
+                "description": "The main event first."
+              },
+              "numbered": {
+                "type": "boolean"
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "fight"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Race"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "shape"
+                ],
+                "properties": {
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "race"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "Anything else: a name, a sport, an hour.",
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "show"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Standing": {
+        "type": "object",
+        "required": [
+          "position",
+          "number",
+          "code",
+          "color"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "gap": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To the leader: `+1.672`, `+1 LAP`."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "planned",
+          "live",
+          "over"
+        ]
+      },
+      "Stop": {
+        "type": "object",
+        "properties": {
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Beat",
+                "description": "The last news of the player."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "StreamsMessage": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "First message: the addons being asked.",
+            "required": [
+              "addons",
+              "type"
+            ],
+            "properties": {
+              "addons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AskedAddon"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "asking"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One addon answered. The list can be empty.",
+            "required": [
+              "addon_id",
+              "addon_name",
+              "sources",
+              "type"
+            ],
+            "properties": {
+              "addon_id": {
+                "type": "string"
+              },
+              "addon_name": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Source"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "sources"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One addon could not answer.",
+            "required": [
+              "addon_id",
+              "addon_name",
+              "code",
+              "type"
+            ],
+            "properties": {
+              "addon_id": {
+                "type": "string"
+              },
+              "addon_name": {
+                "type": "string"
+              },
+              "code": {
+                "$ref": "#/components/schemas/Code"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "problem"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Last message.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "done"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One message of `/streams`."
+      },
+      "StremioAccount": {
+        "type": "object",
+        "description": "`email` and `password`, or `auth_key`.",
+        "properties": {
+          "addons": {
+            "type": "boolean",
+            "description": "Also install the addons of the account. True when absent."
+          },
+          "auth_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Subtitle": {
+        "type": "object",
+        "description": "Subtitles that can be shown over a video. The ones inside the file are the business of the player.",
+        "required": [
+          "id",
+          "language",
+          "matches_file",
+          "sound_descriptions",
+          "url"
+        ],
+        "properties": {
+          "addon_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent when they came with the source itself."
+          },
+          "id": {
+            "type": "string",
+            "description": "The same subtitles keep the same id."
+          },
+          "language": {
+            "type": "string",
+            "description": "`en`, `fr`, `pt-BR`... As written by the addon when it is not a known language."
+          },
+          "matches_file": {
+            "type": "boolean",
+            "description": "Made for the same release as the video: the timing should be right."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Label of the addon, or file name found in the address."
+          },
+          "sound_descriptions": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string",
+            "description": "WebVTT in UTF-8, to give to the player. Relative to the address of this API."
+          }
+        }
+      },
+      "Subtitles": {
+        "type": "object",
+        "required": [
+          "languages",
+          "problems"
+        ],
+        "properties": {
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneLanguage"
+            },
+            "description": "The preferred language first."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonProblem"
+            },
+            "description": "Addons that could not answer."
+          }
+        }
+      },
+      "Team": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "short_name",
+          "colors",
+          "sport",
+          "league",
+          "players"
+        ],
+        "properties": {
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`#rrggbb`, the primary one first."
+          },
+          "id": {
+            "type": "string",
+            "description": "`espn:soccer/eng.1:359`"
+          },
+          "league": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Made to be drawn on a dark ground."
+          },
+          "name": {
+            "type": "string"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Player"
+            },
+            "description": "Two at most, each with a picture of this season. Empty when there is none."
+          },
+          "short_name": {
+            "type": "string"
+          },
+          "sport": {
+            "type": "string"
+          }
+        }
+      },
+      "Title": {
+        "type": "object",
+        "description": "A title as shown in a list.",
+        "required": [
+          "type",
+          "id",
+          "name",
+          "poster_shape",
+          "genres"
+        ],
+        "properties": {
+          "background": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "About 1920 pixels wide when its server has several sizes."
+          },
+          "background_large": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a 4K screen, about 1 MB. Absent when there is no larger one."
+          },
+          "background_small": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "480 to 780 pixels wide: for a card, or to show at once while the large one comes."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the title as a picture. When it does not load, show the name."
+          },
+          "name": {
+            "type": "string"
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "About 500 pixels wide when its server has several sizes: right for a row."
+          },
+          "poster_large": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "About 780 pixels wide, for a page or a large screen. Absent when there is no larger one."
+          },
+          "poster_shape": {
+            "$ref": "#/components/schemas/Shape",
+            "description": "Width to height of the poster: `poster` (2:3), `landscape` (16:9) or `square`."
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "IMDb rating, out of 10."
+          },
+          "release_info": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As written by the addon: `2010`, `2008-2013`, `2024-`."
+          },
+          "released_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "runtime_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "description": "`movie`, `series`, and any other type an addon invents."
+          }
+        }
+      },
+      "TitleState": {
+        "type": "object",
+        "description": "What the user did with a title.",
+        "required": [
+          "in_library",
+          "videos"
+        ],
+        "properties": {
+          "action": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Action",
+                "description": "What the play button does. Absent when there is nothing to play."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Feedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_library": {
+            "type": "boolean"
+          },
+          "videos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoState"
+            },
+            "description": "Only the videos opened or marked."
+          }
+        }
+      },
+      "ToSkip": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Segment"
+          },
+          {
+            "type": "object",
+            "required": [
+              "skip"
+            ],
+            "properties": {
+              "skip": {
+                "$ref": "#/components/schemas/Skip"
+              }
+            }
+          }
+        ],
+        "description": "A part of the video being played, and what to do with it."
+      },
+      "Track": {
+        "type": "object",
+        "description": "The line of a circuit, scaled into a box of 1000, y going down.",
+        "required": [
+          "points",
+          "corners"
+        ],
+        "properties": {
+          "corners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Corner"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          }
+        }
+      },
+      "Tracks": {
+        "type": "object",
+        "description": "Sound and subtitles, kept for the whole series once the user chose them in the player.",
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language of the sound: `en`, `fr-CA`... Absent: the one the video starts with."
+          },
+          "audio_delay_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "subtitles": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language of the subtitles, `off`, or `foreign_parts` for the parts in another language only."
+          },
+          "subtitles_delay_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "Unit": {
+        "type": "string",
+        "enum": [
+          "count",
+          "seconds",
+          "hours",
+          "gigabytes",
+          "lines"
+        ]
+      },
+      "VideoState": {
+        "type": "object",
+        "required": [
+          "video_id",
+          "watched",
+          "times",
+          "duration_ms",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "resume_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Where to start again.",
+            "minimum": 0
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "times": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many times it was watched to the end.",
+            "minimum": 0
+          },
+          "video_id": {
+            "type": "string"
+          },
+          "watched": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Which": {
+        "type": "object",
+        "description": "Which videos of a title. Nothing given: all of them.",
+        "properties": {
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "video_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Why": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Close to a title the user liked.",
+            "required": [
+              "type",
+              "id",
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "similar_to"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Of a genre the user often watches.",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "genre"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "With somebody the user often watches.",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Many people watch it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "popular"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Why a title is suggested."
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
