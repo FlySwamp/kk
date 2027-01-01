@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use common::Backend;
 use common::fake::{Answer, FakeAddon, manifest};
 use common::tmdb::{FakeTmdb, KEY, movie};
+use film_core::events::Event;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -339,4 +340,60 @@ async fn with_tmdb_the_neighbours_of_what_was_liked_come_first() {
     let mut found = ids(for_you);
     found.sort_unstable();
     assert_eq!(found, ["tt0000002", "tt0000003", "tt0000004"]);
+}
+
+/// How many times Home is made again by itself while it is on screen.
+async fn made_again(backend: &Backend, time: Duration) -> usize {
+    let mut events = backend.core.events.subscribe();
+    let end = tokio::time::Instant::now() + time;
+    let mut made = 0;
+    backend.core.home().await.unwrap();
+    while let Ok(event) = tokio::time::timeout_at(end, events.recv()).await {
+        let sport = matches!(event, Ok(Event::SportChanged));
+        let page = match &event {
+            Ok(Event::ContentUpdated { path }) => path == "/v1/home",
+            _ => true,
+        };
+        if page && !sport {
+            made += 1;
+            backend.core.home().await.unwrap();
+        }
+    }
+    made
+}
+
+fn rows(ids: &[&str]) -> Value {
+    let mut all = manifest("rows");
+    all["idPrefixes"] = json!(["tt", "kitsu"]);
+    let row = |id: &&str| json!({"type": "series", "id": id, "name": id});
+    all["catalogs"] = ids.iter().map(row).collect();
+    all
+}
+
+#[tokio::test]
+async fn an_addon_half_broken_does_not_make_home_again_for_ever() {
+    let backend = Backend::start().await;
+    let addon = FakeAddon::start(rows(&["gone", "broken"])).await;
+    addon.set("/catalog/series/broken.json", Answer::Status(500));
+    backend.add(&addon.link).await;
+    let made = made_again(&backend, Duration::from_secs(8)).await;
+    assert!(made <= 3, "{made} times");
+}
+
+#[tokio::test]
+async fn an_anime_without_an_answer_does_not_make_home_again_for_ever() {
+    let list = FakeAddon::start(manifest("list")).await;
+    let entries = json!([{"type": "TV", "imdb_id": ["tt77"], "kitsu_id": 5, "tvdb_id": 7}]);
+    list.set("/list.json", Answer::Json(entries));
+    let address: url::Url = list.url("/list.json").parse().unwrap();
+    let backend = Backend::start_with(|core| core.tuning.anime_list = address.clone()).await;
+    let addon = FakeAddon::start(rows(&["anime"])).await;
+    let row = json!({"metas": [{"type": "series", "id": "kitsu:5", "name": "One"}]});
+    addon.set("/catalog/series/anime.json", Answer::Json(row));
+    addon.set("/meta/series/tt77.json", Answer::Never);
+    backend.add(&addon.link).await;
+    let made = made_again(&backend, Duration::from_secs(14)).await;
+    assert!(made <= 3, "{made} times");
+    let home = backend.core.home().await.unwrap();
+    assert_eq!(home.home.rows.len(), 1, "the row is there all the same");
 }

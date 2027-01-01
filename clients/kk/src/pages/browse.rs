@@ -242,6 +242,18 @@ impl Browse {
         cx.notify();
     }
 
+    /// Why, when not one row came.
+    fn all_failed(&self) -> Option<&Error> {
+        let mut why = None;
+        for lane in &self.rows {
+            let Loaded::Failed(error) = &lane.titles else {
+                return None;
+            };
+            why = Some(error);
+        }
+        why
+    }
+
     fn load_row(&mut self, n: usize, cx: &mut Context<Self>) {
         let Some(lane) = self.rows.get_mut(n).filter(|lane| !lane.asked) else {
             return;
@@ -371,6 +383,10 @@ impl Render for Browse {
             Loaded::Failed(error) => div().px(pt(EDGE)).child(ui::failed(error, again, cx)),
             Loaded::Ready(all) if all.is_empty() => {
                 div().px(pt(EDGE)).child(ui::faint(none).text_size(pt(16.)))
+            }
+            // No network, most often: an empty page would say nothing.
+            Loaded::Ready(_) if let Some(error) = self.all_failed() => {
+                div().px(pt(EDGE)).child(ui::failed(error, again, cx))
             }
             Loaded::Ready(_) => div()
                 .relative()

@@ -286,9 +286,12 @@ impl Core {
         // Two steps: the transport itself cannot be held across an await.
         let request = StremioEnv::addon_transport(link_of(addon)?).resource(path);
         let answer = request.await.map_err(env_error);
-        // "I do not have this title" is an answer, not a breakdown.
-        let error = answer.as_ref().err().filter(|e| e.code != Code::NotFound);
-        self.note_problem(&addon.id, error);
+        let error = answer.as_ref().err();
+        // "I do not have this title" is an answer, not a breakdown. It does not say that the rest
+        // works again either.
+        if error.is_none_or(|e| e.code != Code::NotFound) {
+            self.note_problem(&addon.id, error);
+        }
         tracing::debug!(
             addon = addon.manifest.name,
             resource = path.resource,
@@ -308,7 +311,8 @@ impl Core {
                 None => problems.remove(id),
             }
         };
-        if before != code {
+        // Pages load again at each of these events: another reason is not worth it.
+        if before.is_some() != code.is_some() {
             self.events.send(Event::AddonsChanged);
         }
     }

@@ -12,6 +12,7 @@ use common::Backend;
 use common::fake::{Answer, FakeAddon, manifest};
 use common::video::bytes;
 use film_core::playback::people::Meeting;
+use film_core::playback::play::PlayRequest;
 use librqbit::{CreateTorrentOptions, ListenerOptions, Session, SessionOptions};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -86,12 +87,18 @@ async fn backend_that_meets(people: Vec<SocketAddr>) -> (Backend, FakeAddon) {
 
 /// Leads to somebody who only answers this long after the first visit.
 async fn slow_door(to: SocketAddr, wait: Duration) -> SocketAddr {
+    door(to, wait, false).await
+}
+
+/// `each`: every visitor waits as long, and never two at once.
+async fn door(to: SocketAddr, wait: Duration, each: bool) -> SocketAddr {
     let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = door.local_addr().unwrap();
     tokio::spawn(async move {
         let mut first = None;
         while let Ok((mut visitor, _)) = door.accept().await {
-            let opens = *first.get_or_insert_with(tokio::time::Instant::now) + wait;
+            let now = tokio::time::Instant::now();
+            let opens = if each { now } else { *first.get_or_insert(now) } + wait;
             tokio::spawn(async move {
                 tokio::time::sleep_until(opens).await;
                 let mut inside = TcpStream::connect(to).await.unwrap();
@@ -249,4 +256,63 @@ async fn torrents_can_be_turned_off_and_on() {
             assert_eq!(answer["code"], "debrid_missing");
         }
     }
+}
+
+/// A movie that one torrent gives.
+fn give(addon: &FakeAddon, id: &str, hash: &str) {
+    let streams = json!({"streams": [torrent("Film.2020.1080p.mkv", hash, 60)]});
+    addon.set(&format!("/stream/movie/{id}.json"), Answer::Json(streams));
+}
+
+async fn play_movie(backend: &Backend, id: &str) -> (StatusCode, Value) {
+    let body = json!({"type": "movie", "video_id": id});
+    backend.call(Method::POST, "/v1/play", body).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn looking_at_a_movie_does_not_stop_the_one_that_is_opened() {
+    let (slow, quick) = (Sharer::start().await, Sharer::start().await);
+    // Four seconds to say what is in it, and as long for its first bytes.
+    let door = door(slow.address(), Duration::from_secs(4), true).await;
+    let (backend, addon) = backend_that_meets(vec![door, quick.address()]).await;
+    let wanted = slow.share("wanted", &[("Film.mkv", 2 * MB)]).await;
+    let other = quick.share("other", &[("Film.mkv", 3 * MB)]).await;
+    give(&addon, "tt2", &wanted);
+    give(&addon, "tt1", &other);
+    let core = backend.core.clone();
+    let looking = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        core.get_ready(&PlayRequest::new("movie", "tt1")).await
+    });
+    let (status, playback) = play_movie(&backend, "tt2").await;
+    assert_eq!(status, StatusCode::OK, "{playback}");
+    looking.await.unwrap().unwrap();
+    // The other one is ready now, and still leaves the one that plays alone.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert!(read(&backend, &playback, MB, 2 * MB).await == bytes(MB, 2 * MB));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn videos_kept_are_counted_and_erased_before_any_torrent_plays() {
+    let sharer = Sharer::start().await;
+    let hash = sharer.share("film", &[("Film.mkv", 3 * MB)]).await;
+    let (backend, addon) = sharer.backend().await;
+    give(&addon, "tt1", &hash);
+    let (_, playback) = play_movie(&backend, "tt1").await;
+    read(&backend, &playback, 0, 3 * MB).await;
+    stop(&backend, &playback).await;
+    let backend = backend.restart().await;
+    let folder = backend.dir.path().join("torrents");
+    let mine = folder.join("mine.txt");
+    std::fs::write(&mine, "x").unwrap();
+    // Windows gives a file its place on the disk once it is really written.
+    let film = folder.join(&hash).join("Film.mkv");
+    let film = std::fs::File::options().write(true).open(film).unwrap();
+    film.sync_all().unwrap();
+    let kept = backend.core.kept_videos().await.bytes;
+    assert!((3 * MB..4 * MB).contains(&kept), "{kept}");
+    backend.core.erase_videos().await;
+    assert_eq!(backend.core.kept_videos().await.bytes, 0);
+    assert_eq!(on_disk(&backend), 1);
+    assert!(mine.exists(), "what is not a video of KK stays");
 }

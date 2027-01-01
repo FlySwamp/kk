@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use film_core::catalog::content::{Episode, Meta, More, Title};
+use film_core::error::Error;
 use film_core::events::Event;
 use film_core::playback::play::PlayRequest;
 use film_core::services::tmdb::Person;
@@ -269,7 +270,12 @@ impl TitlePage {
 
     /// The video the buttons are about.
     fn video(&self) -> Option<String> {
-        let meta = self.meta.ready()?;
+        let meta = match &self.meta {
+            Loaded::Ready(meta) => meta,
+            // A movie plays without its page.
+            Loaded::Failed(_) if self.kind == "movie" => return Some(self.id.clone()),
+            _ => return None,
+        };
         if meta.episodes.is_empty() {
             return Some(meta.default_video_id.clone());
         }
@@ -577,6 +583,10 @@ impl TitlePage {
         let seasons = seasons.filter(|count| *count > 0);
         let summary = title.description.clone().filter(|text| !text.is_empty());
         let buttons = self.buttons(title, window, cx);
+        let failed = match &self.meta {
+            Loaded::Failed(error) => Some(self.failed(error, cx)),
+            _ => None,
+        };
         div()
             .absolute()
             .left(pt(EDGE))
@@ -601,6 +611,20 @@ impl TitlePage {
                 )
             }))
             .child(self.part(3).child(buttons))
+            .children(failed.map(|failed| self.part(3).mt(pt(18.)).child(failed)))
+    }
+
+    /// Why the page did not come, and a way to ask again.
+    fn failed(&self, error: &Error, cx: &Context<Self>) -> AnyElement {
+        let this = cx.weak_entity();
+        let again = move |_: &mut Window, cx: &mut App| {
+            let _ = this.update(cx, |this, cx| {
+                this.meta = Loaded::Waiting;
+                this.load(cx);
+                cx.notify();
+            });
+        };
+        ui::failed(error, again, cx)
     }
 
     // ---- the episodes
@@ -1136,16 +1160,7 @@ impl Render for TitlePage {
         let behind = self.behind(title, window, cx);
         let page = div().size_full().relative().overflow_hidden().child(behind);
         let failed = match &self.meta {
-            Loaded::Failed(error) if title.is_none() => {
-                let this = cx.weak_entity();
-                let again = move |_: &mut Window, cx: &mut App| {
-                    let _ = this.update(cx, |this, cx| {
-                        this.meta = Loaded::Waiting;
-                        this.load(cx);
-                    });
-                };
-                Some(ui::failed(error, again, cx))
-            }
+            Loaded::Failed(error) if title.is_none() => Some(self.failed(error, cx)),
             _ => None,
         };
         if let Some(failed) = failed {

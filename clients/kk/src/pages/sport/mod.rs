@@ -2,7 +2,7 @@
 
 mod guide;
 mod poster;
-mod reminders;
+pub mod reminders;
 pub mod teams;
 pub mod tile;
 

@@ -70,7 +70,12 @@ pub fn init(cx: &mut App) {
     cx.set_global(State::default());
     cx.spawn(async move |cx| {
         cx.background_executor().timer(SOON).await;
-        cx.update(|cx| engine(cx).spawn(async { tokio::task::spawn_blocking(tidy).await }));
+        cx.update(|cx| {
+            let Ok(program) = std::env::current_exe() else {
+                return;
+            };
+            engine(cx).spawn(async { tokio::task::spawn_blocking(move || tidy(&program)).await });
+        });
         loop {
             cx.update(|cx| check(false, cx));
             cx.background_executor().timer(AGAIN).await;
@@ -158,6 +163,13 @@ pub fn go(cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// This same program opens again once it is closed.
+pub fn open_again() {
+    if let Ok(program) = std::env::current_exe() {
+        let _ = NEXT.set(program);
+    }
 }
 
 /// The last thing this program does.
@@ -333,14 +345,16 @@ fn swap(files: &[(PathBuf, PathBuf)]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// What the last update left.
-fn tidy() {
-    let Ok(program) = std::env::current_exe() else {
-        return;
-    };
-    let _ = fs::remove_file(old(&program));
-    let _ = fs::remove_file(old(&program.with_file_name(PLAYER)));
-    let _ = fs::remove_dir_all(work_folder(&program));
+/// What the last update left. One that was cut, by a loss of power, may have moved a file away
+/// without putting the new one in its place: it comes back.
+fn tidy(program: &Path) {
+    for place in [program.to_owned(), program.with_file_name(PLAYER)] {
+        let _ = match place.exists() {
+            true => fs::remove_file(old(&place)),
+            false => fs::rename(old(&place), &place),
+        };
+    }
+    let _ = fs::remove_dir_all(work_folder(program));
 }
 
 #[cfg(test)]
@@ -361,6 +375,23 @@ mod tests {
         }
         assert!(!is_newer("v0.1.1", "0.1.1"));
         assert!(!is_newer("nightly", "0.1.1"));
+    }
+
+    #[test]
+    fn an_update_cut_in_the_middle_loses_no_file() {
+        let folder = std::env::temp_dir().join(format!("kk-tidy-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let (program, player) = (folder.join(PROGRAM), folder.join(PLAYER));
+        // The player was moved away, and the new one never came.
+        for (file, text) in [(&program, "kk"), (&old(&program), "kk before")] {
+            fs::write(file, text).unwrap();
+        }
+        fs::write(old(&player), "player").unwrap();
+        tidy(&program);
+        let left = fs::read_dir(&folder).unwrap().count();
+        let read = [&program, &player].map(|file| fs::read_to_string(file).unwrap());
+        fs::remove_dir_all(folder).unwrap();
+        assert_eq!((left, read), (2, ["kk".to_owned(), "player".to_owned()]));
     }
 
     #[test]

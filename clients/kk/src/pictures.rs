@@ -228,19 +228,20 @@ async fn load(core: Core, folder: PathBuf, key: Key) -> Result<Ready> {
     // Each one takes several megabytes and a thread while it is read.
     let turn = READING.acquire().await;
     let kept = tokio::fs::read(&path).await.ok();
-    let known = kept.is_some();
-    let (_turn, bytes) = match kept {
-        Some(bytes) => (turn, bytes),
-        None => {
-            drop(turn);
-            let bytes = download(&core, &key.url).await?;
-            (READING.acquire().await, bytes)
+    if let Some(bytes) = kept {
+        let read = tokio::task::spawn_blocking(move || decode(&bytes, width, finish)).await;
+        // Cut by a full disk or a loss of power: received again.
+        if let Ok(Ok(ready)) = read {
+            return Ok(ready);
         }
-    };
+    }
+    drop(turn);
+    let bytes = download(&core, &key.url).await?;
+    let _turn = READING.acquire().await;
     let work = move || {
         let decoded = decode(&bytes, width, finish)?;
         // Losing it only costs another download.
-        if !known && std::fs::create_dir_all(&folder).is_ok() {
+        if std::fs::create_dir_all(&folder).is_ok() {
             let _ = std::fs::write(&path, &bytes);
         }
         Ok(decoded)

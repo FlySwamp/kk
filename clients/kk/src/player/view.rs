@@ -179,7 +179,7 @@ impl Player {
         cx.defer_in(window, |_, window, cx| shell::close_player(window, cx));
     }
 
-    pub(super) fn keep_on_top(&mut self, on: bool, window: &Window) {
+    pub fn keep_on_top(&mut self, on: bool, window: &Window) {
         if self.on_top == on {
             return;
         }

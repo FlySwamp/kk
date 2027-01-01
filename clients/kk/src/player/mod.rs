@@ -32,6 +32,9 @@ use film_core::user::settings::SUBTITLE_LANGUAGES;
 use film_core::watching::progress::{Beat, PlayerState};
 use gpui_kit::*;
 use serde_json::json;
+use windows::Win32::System::Power::{
+    ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+};
 
 use self::bar::Scrub;
 use self::hdr::Screen;
@@ -141,6 +144,23 @@ enum Phase {
     Opening,
     Playing,
     Failed(Error),
+}
+
+/// Asks Windows to leave the screen on. mpv does it only for a window of its own.
+#[derive(Default)]
+struct AwakeScreen(bool);
+
+impl AwakeScreen {
+    fn set(&mut self, on: bool) {
+        if std::mem::replace(&mut self.0, on) != on {
+            let asked = match on {
+                true => ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED,
+                false => ES_CONTINUOUS,
+            };
+            // SAFETY: only tells Windows, for this thread, which lives as long as the program.
+            unsafe { SetThreadExecutionState(asked) };
+        }
+    }
 }
 
 /// A few words in the corner, and what `Undo` goes back to.
@@ -267,6 +287,9 @@ pub struct Player {
     found: Option<(Screen, bool)>,
     switching: Task<()>,
     quiet_mouse: view::QuietMouse,
+    awake_screen: AwakeScreen,
+    /// The file of subtitles KK asked last by itself, for this video.
+    adding: Option<String>,
 
     /// Of this playback, for the backend.
     began: Instant,
@@ -406,6 +429,8 @@ impl Player {
             found: None,
             switching: Task::ready(()),
             quiet_mouse: view::QuietMouse::default(),
+            awake_screen: AwakeScreen::default(),
+            adding: None,
             began: Instant::now(),
             beats: 0,
             touched: false,
@@ -460,6 +485,11 @@ impl Player {
         if let Some(video) = &self.video {
             video.command(words);
         }
+    }
+
+    /// mpv would answer nothing else until the file is there, which takes seconds.
+    fn add_subtitles(&self, file: &[&str]) {
+        self.command(&[&["async", "sub-add"], file].concat());
     }
 
     // ---- Finding and opening a version ----
@@ -564,6 +594,7 @@ impl Player {
         self.seeing = Task::ready(());
         self.position = at;
         (self.chosen, self.listed) = (false, false);
+        self.adding = None;
         let address = self.engine.address_of(&playback.url);
         // A test plays its own video, without waiting for anybody.
         #[cfg(feature = "driver")]
@@ -785,6 +816,15 @@ impl Player {
         self.offered = None;
         self.refused = false;
         self.subtitles = None;
+        // What was asked for the episode before would come into this one.
+        for asked in [
+            &mut self.asking_subtitles,
+            &mut self.asking_segments,
+            &mut self.asking_next,
+            &mut self.telling_chapters,
+        ] {
+            *asked = Task::ready(());
+        }
         self.timings.clear();
         self.left = 0;
         self.sharing = None;
@@ -1076,6 +1116,8 @@ impl Player {
 
     /// Every second.
     fn tick(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let watched = !self.paused && !matches!(self.phase, Phase::Failed(_) | Phase::Asking(_));
+        self.awake_screen.set(watched);
         if self.playback.is_none() {
             return;
         }
@@ -1312,8 +1354,14 @@ impl Player {
             Start::Inside(id) => self.set("sid", id),
             Start::Added(subtitle) => {
                 let address = self.engine.address_of(&subtitle.url);
+                // On its way, or it did not come: mpv tells about the tracks several times.
+                if self.adding.as_ref() == Some(&address) {
+                    return;
+                }
                 let name = subtitle.name.clone().unwrap_or_default();
-                self.command(&["sub-add", &address, "select", &name, &subtitle.language]);
+                let language = subtitle.language.clone();
+                self.add_subtitles(&[&address, "select", &name, &language]);
+                self.adding = Some(address);
             }
         }
     }
@@ -1644,6 +1692,7 @@ impl Drop for Player {
     fn drop(&mut self) {
         self.finish_playback();
         self.quiet_mouse.set(false);
+        self.awake_screen.set(false);
         if let Some((screen, was)) = self.found {
             drop(screen.set(was));
         }
@@ -1802,4 +1851,23 @@ fn look(prefs: &Prefs) -> Vec<(&'static str, String)> {
             .to_owned(),
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use core::prelude::v1::test;
+
+    use super::*;
+
+    #[test]
+    fn the_screen_stays_on_only_while_something_plays() {
+        // Windows gives back what this thread asked before.
+        // SAFETY: only tells Windows, for the thread of this test.
+        let asked = || unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        let mut screen = AwakeScreen::default();
+        screen.set(true);
+        assert_eq!(asked() & ES_DISPLAY_REQUIRED, ES_DISPLAY_REQUIRED);
+        screen.set(false);
+        assert_eq!(asked() & ES_DISPLAY_REQUIRED, Default::default());
+    }
 }

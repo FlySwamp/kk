@@ -15,6 +15,7 @@ use axum::http::HeaderValue;
 use film_core::error::{Code, Error, Result};
 use film_core::{Core, Gates};
 use tokio::net::TcpListener;
+use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
 
 use crate::api::Api;
@@ -22,6 +23,8 @@ use crate::api::Api;
 /// How long the requests in progress may take to finish once asked to stop.
 const GRACE: Duration = Duration::from_secs(10);
 const CHORES_EVERY: Duration = Duration::from_secs(60 * 60);
+/// A player gives news of itself more often than that, even paused.
+const PLAYERS_SPEAK: Duration = Duration::from_secs(30);
 
 /// Where the data goes when nobody chooses a folder.
 pub fn usual_folder() -> Option<PathBuf> {
@@ -115,6 +118,8 @@ async fn serve_router(
 /// Housekeeping, at the start then every hour.
 async fn chores(core: Core) {
     let mut clock = tokio::time::interval(CHORES_EVERY);
+    // A PC that slept does not do them once for each hour.
+    clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         clock.tick().await;
         match core.db.backup_if_due(film_core::now_ms()).await {
@@ -131,6 +136,8 @@ async fn chores(core: Core) {
         if let Err(error) = core.clean_cache().await {
             tracing::warn!(%error, "cache cleaning failed");
         }
+        // The PC may have just woken up: the film on screen says first that somebody watches it.
+        tokio::time::sleep(PLAYERS_SPEAK).await;
         core.tidy_torrents(0).await;
         if let Err(error) = core.clean_viewings(film_core::now_ms()).await {
             tracing::warn!(%error, "cleaning failed");

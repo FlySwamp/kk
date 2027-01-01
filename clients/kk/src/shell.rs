@@ -4,11 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use film_core::catalog::content::{SPORT, Title};
+use film_core::error::{Code, Error};
 use film_core::events::Event;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-use crate::engine::{ask, on_change};
+use crate::engine::{ask, engine, on_change};
 use crate::glass::{Choices, Clock, Glass, glass, still};
 use crate::icons::{Icon, icon};
 use crate::look;
@@ -153,9 +154,14 @@ struct TheShell(WeakEntity<Shell>);
 impl Global for TheShell {}
 
 fn with_shell(cx: &mut App, change: impl FnOnce(&mut Shell, &mut Context<Shell>)) {
-    let shell = cx.global::<TheShell>().0.clone();
-    // Closing: nothing left to change.
-    let _ = shell.update(cx, change);
+    // Not open yet, or closing: nothing to change.
+    let shell = cx.try_global::<TheShell>().map(|shell| shell.0.clone());
+    let _ = shell.map(|shell| shell.update(cx, change));
+}
+
+/// Whether there is a window to say something in.
+pub fn is_open(cx: &App) -> bool {
+    cx.has_global::<TheShell>()
 }
 
 pub fn go(route: Route, window: &mut Window, cx: &mut App) {
@@ -180,7 +186,10 @@ pub fn play(wanted: Ask, window: &mut Window, cx: &mut App) {
     with_shell(cx, |shell, cx| {
         let player = cx.new(|cx| Player::new(wanted, window, cx));
         player.focus_handle(cx).focus(window, cx);
-        shell.player = Some(player);
+        if let Some(before) = shell.player.replace(player) {
+            // The window belongs to the new one, which does not know that it is above the others.
+            before.update(cx, |before, _| before.keep_on_top(false, window));
+        }
         cx.notify();
     });
 }
@@ -194,7 +203,9 @@ pub fn close_player(window: &mut Window, cx: &mut App) {
 }
 
 pub fn is_playing(cx: &App) -> bool {
-    let shell = cx.global::<TheShell>().0.upgrade();
+    let shell = cx
+        .try_global::<TheShell>()
+        .and_then(|shell| shell.0.upgrade());
     shell.is_some_and(|shell| shell.read(cx).player.is_some())
 }
 
@@ -240,8 +251,11 @@ impl Shell {
         let watching = [
             on_change(cx, Self::changed),
             // The place in the video is written, and the video is let go, before the program ends.
-            cx.on_app_quit(|shell, _| {
+            cx.on_app_quit(|shell, cx| {
                 shell.player = None;
+                // When Windows itself stops, nothing runs after this: not even the end of `main`.
+                engine(cx).finish();
+                crate::player::settle();
                 async {}
             }),
             cx.observe_global_in::<Prefs>(window, |_, window, _| window.refresh()),
@@ -942,10 +956,45 @@ fn write_names(window: &mut Window) {
 }
 
 /// When the program cannot start: the reason, in the window.
-pub struct Trouble(pub film_core::error::Error);
+pub struct Trouble(pub Error);
+
+impl Trouble {
+    /// The damaged file is kept beside. Then KK opens again, as after an update.
+    fn recover(&mut self, cx: &mut Context<Self>) {
+        match crate::engine::recover() {
+            Ok(()) => {
+                update::open_again();
+                cx.quit();
+            }
+            Err(error) => {
+                self.0 = error;
+                cx.notify();
+            }
+        }
+    }
+}
 
 impl Render for Trouble {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The settings are not read: nothing here may ask for one.
+        let recover = (self.0.code == Code::StorageCorrupt).then(|| {
+            div()
+                .id("recover")
+                .role(Role::Button)
+                .aria_label("Use the last backup")
+                .tab_index(0)
+                .self_start()
+                .mt(pt(12.))
+                .px(pt(22.))
+                .py(pt(12.))
+                .rounded_full()
+                .bg(look::ink())
+                .text_color(look::night())
+                .font_weight(FontWeight::SEMIBOLD)
+                .cursor_pointer()
+                .child("Use the last backup")
+                .on_click(cx.listener(|this, _, _, cx| this.recover(cx)))
+        });
         div()
             .size_full()
             .p(pt(60.))
@@ -961,5 +1010,6 @@ impl Render for Trouble {
                     .child("KK cannot start."),
             )
             .child(words::error(&self.0))
+            .children(recover)
     }
 }

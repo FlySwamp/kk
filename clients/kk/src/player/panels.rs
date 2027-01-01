@@ -390,7 +390,7 @@ impl Player {
                     .find(|t| t.address.as_ref() == Some(&address));
                 match known {
                     Some(track) => self.set("sid", track.id),
-                    None => self.command(&["sub-add", &address, "select", name, &language]),
+                    None => self.add_subtitles(&[&address, "select", name, &language]),
                 }
             }
         }
@@ -642,7 +642,7 @@ impl Player {
             let Some(path) = paths.first().and_then(|path| path.to_str()) else {
                 return;
             };
-            let _ = this.update(cx, |this, _| this.command(&["sub-add", path, "select"]));
+            let _ = this.update(cx, |this, _| this.add_subtitles(&[path, "select"]));
         })
         .detach();
     }

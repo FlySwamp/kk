@@ -263,7 +263,10 @@ impl Core {
         };
         let limit = browse.limit.unwrap_or(DEFAULT_PAGE).clamp(1, MAX_PAGE);
         let rest = page.get(offset..).unwrap_or_default();
-        let end = offset.min(page.len()) + self.count_whole(rest, limit).await;
+        let families = self.families(rest).await;
+        let families = families.as_deref();
+        let count = families.map_or(limit.min(rest.len()), |list| list.count_whole(rest, limit));
+        let end = offset.min(page.len()) + count;
         let next_cursor = if end < page.len() {
             Some(format!("{skip}.{end}"))
         } else if !page.is_empty() && catalog.any_extra_names_supported(["skip"]) {
@@ -273,7 +276,7 @@ impl Core {
         };
         let items = page.get(offset..end).unwrap_or_default().to_vec();
         Ok(Page {
-            items: self.gather_anime(items).await,
+            items: self.gather_anime(families, items).await,
             next_cursor,
         })
     }
@@ -361,8 +364,10 @@ impl Core {
                 Err(_) => {}
             }
         }
+        let items = merge(lists, query);
+        let families = self.families(&items).await;
         Ok(SearchResults {
-            items: self.gather_anime(merge(lists, query)).await,
+            items: self.gather_anime(families.as_deref(), items).await,
             problems,
         })
     }

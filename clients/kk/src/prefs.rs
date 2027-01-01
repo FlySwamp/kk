@@ -2,10 +2,13 @@
 //! backend, so that one menu shows both, and kept in its free place for interfaces.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use film_core::Core;
 use film_core::user::settings::{Group, Kind, Setting, Unit};
 use gpui_kit::*;
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 
 use crate::engine::{engine, tell};
 
@@ -255,41 +258,63 @@ pub fn init(cx: &mut App) {
     let engine = engine(cx);
     let core = engine.core.clone();
     // Reading one line of the database, before the first picture: nothing jumps on screen.
-    let kept = engine.wait(async move { core.client_state(CLIENT, KEY).await });
-    cx.set_global(Prefs::read(&kept.unwrap_or_default()));
+    let kept = engine.wait(async move { kept(&core).await });
+    cx.set_global(Prefs::read(&kept));
 }
 
 pub fn prefs(cx: &App) -> &Prefs {
     cx.global::<Prefs>()
 }
 
-/// Several values at once: a theme, or what was undone. What is not named keeps its value.
+/// Several values at once: a theme, or what was undone. What is not named keeps its value, `null`
+/// gives back the default one.
 pub fn set_all(cx: &mut App, values: &Value) {
-    let known: Vec<_> = schema()
+    let named = schema()
         .into_iter()
-        .filter_map(|setting| Some((setting.id, values.get(setting.id)?.clone())))
+        .filter_map(|setting| Some((values.get(setting.id)?.clone(), setting)));
+    let named: Vec<_> = named
+        .map(|(value, setting)| {
+            let value = Some(value).filter(|v| fits(setting.kind, v));
+            (setting.id, value.unwrap_or(setting.default))
+        })
         .collect();
-    for (id, value) in known {
-        set(cx, id, Some(value));
+    let same = |(id, value): &(&str, Value)| prefs(cx).get(id) == Some(value);
+    if named.iter().all(same) {
+        return;
     }
+    cx.global_mut::<Prefs>().0.extend(named);
+    write(cx);
+}
+
+/// How many times they were written. An older one that comes last writes nothing.
+static WRITTEN: AtomicU64 = AtomicU64::new(0);
+
+fn write(cx: &mut App) {
+    static TURN: Mutex<()> = Mutex::const_new(());
+    let all = prefs(cx).all();
+    let number = WRITTEN.fetch_add(1, Ordering::SeqCst) + 1;
+    tell(cx, move |core| async move {
+        let _turn = TURN.lock().await;
+        match WRITTEN.load(Ordering::SeqCst) == number {
+            true => core.set_client_state(CLIENT, KEY, &all).await,
+            false => Ok(()),
+        }
+    });
+}
+
+/// Those of a backup, already in the database, take the place of the others.
+pub fn put(cx: &mut App, kept: &Value) {
+    WRITTEN.fetch_add(1, Ordering::SeqCst);
+    cx.set_global(Prefs::read(kept));
+}
+
+pub async fn kept(core: &Core) -> Value {
+    core.client_state(CLIENT, KEY).await.unwrap_or_default()
 }
 
 /// `None` gives back the default value. Views that called `observe_global::<Prefs>` are drawn again.
 pub fn set(cx: &mut App, id: &str, value: Option<Value>) {
-    let Some(setting) = schema().into_iter().find(|s| s.id == id) else {
-        return;
-    };
-    let value = value
-        .filter(|v| fits(setting.kind, v))
-        .unwrap_or(setting.default);
-    let prefs = cx.global_mut::<Prefs>();
-    if prefs.0.insert(setting.id, value.clone()) == Some(value) {
-        return;
-    }
-    let all = json!(prefs.0);
-    tell(cx, |core| async move {
-        core.set_client_state(CLIENT, KEY, &all).await
-    });
+    set_all(cx, &json!({ id: value }));
 }
 
 #[cfg(test)]

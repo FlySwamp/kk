@@ -42,10 +42,7 @@ impl Engine {
     pub fn start() -> Result<Arc<Self>> {
         let runtime = Runtime::new()
             .map_err(|e| Error::new(Code::Internal, format!("cannot start the threads: {e}")))?;
-        let folder = std::env::var_os("FILM_DATA_DIR")
-            .map(PathBuf::from)
-            .or_else(film_server::usual_folder)
-            .ok_or_else(|| Error::invalid("no folder for the data"))?;
+        let folder = data_folder()?;
         std::fs::create_dir_all(&folder)
             .map_err(|e| Error::invalid(format!("{}: {e}", folder.display())))?;
         // KK closed a moment ago may still be letting its files go.
@@ -129,6 +126,23 @@ impl Engine {
             let _ = tokio::time::timeout(LAST_WORDS, self.core.db.close()).await;
         });
     }
+}
+
+fn data_folder() -> Result<PathBuf> {
+    std::env::var_os("FILM_DATA_DIR")
+        .map(PathBuf::from)
+        .or_else(film_server::usual_folder)
+        .ok_or_else(|| Error::invalid("no folder for the data"))
+}
+
+/// The last good backup takes the place of a damaged database. Only when the engine did not start.
+pub fn recover() -> Result<()> {
+    let folder = data_folder()?;
+    let runtime = Runtime::new()
+        .map_err(|e| Error::new(Code::Internal, format!("cannot start the threads: {e}")))?;
+    let now = chrono::Utc::now().timestamp_millis();
+    runtime.block_on(film_core::storage::db::recover(&folder, now))?;
+    Ok(())
 }
 
 struct Running(Arc<Engine>);

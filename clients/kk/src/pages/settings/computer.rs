@@ -16,6 +16,8 @@ use super::{Settings, line, outside, part, surface, text};
 use crate::disks::{self, Disk};
 use crate::engine::{ask, engine};
 use crate::look;
+use crate::pages::sport::reminders;
+use crate::prefs;
 use crate::ui::{self, Line, pt};
 use crate::{shell, update, words};
 
@@ -144,14 +146,14 @@ impl Settings {
         &mut self,
         cx: &mut Context<Self>,
         work: impl FnOnce(film_core::Core) -> F,
-        says: impl FnOnce(T) -> String + 'static,
+        says: impl FnOnce(T, &mut App) -> String + 'static,
     ) {
         self.computer.busy = true;
         self.computer.done = None;
         self.computer.working = ask(cx, work, move |this, answer, cx| {
             this.computer.busy = false;
             let text = match answer {
-                Ok(value) => says(value),
+                Ok(value) => says(value, cx),
                 Err(error) => words::error(&error),
             };
             this.computer.done = Some(text.clone());
@@ -162,6 +164,10 @@ impl Settings {
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
+        // What is running would be forgotten, and never end.
+        if self.computer.busy {
+            return;
+        }
         self.computer.working = ask(
             cx,
             |core| async move { core.export().await },
@@ -197,11 +203,14 @@ impl Settings {
         self.work(
             cx,
             |_| async move { save_backup(&backup, &path) },
-            |()| "Backup saved.".to_owned(),
+            |(), _| "Backup saved.".to_owned(),
         );
     }
 
     fn restore(&mut self, cx: &mut Context<Self>) {
+        if self.computer.busy {
+            return;
+        }
         if cfg!(feature = "driver") {
             if let Some(path) = scripted() {
                 self.read(path, cx);
@@ -226,10 +235,19 @@ impl Settings {
     }
 
     fn read(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let data = engine(cx).folder.clone();
         self.work(
             cx,
-            |core| async move { core.import(read_backup(&path)?).await },
-            |found| {
+            |core| async move {
+                let found = core.import(read_backup(&path)?).await?;
+                disks::settle(&core, &data).await;
+                let own = (prefs::kept(&core).await, reminders::kept(&core).await);
+                Ok((found, own))
+            },
+            |(found, (look, reminders)), cx| {
+                // What is in memory would be written over them at the next change.
+                prefs::put(cx, &look);
+                reminders::put(reminders, cx);
                 format!(
                     "Restored: {} viewings, {} titles, {} settings, {} addons \
                      ({} need their link again).",
@@ -257,7 +275,7 @@ impl Settings {
         self.work(
             cx,
             |core| async move { core.import_stremio(&login, true).await },
-            |found| imported(&found),
+            |found, _| imported(&found),
         );
     }
 
@@ -267,7 +285,7 @@ impl Settings {
         self.work(
             cx,
             |core| async move { disks::choose(&core, &data, &disk).await },
-            move |()| format!("Videos are kept on {letter}"),
+            move |(), _| format!("Videos are kept on {letter}"),
         );
     }
 
@@ -286,7 +304,7 @@ impl Settings {
                 .await;
                 core.clear_cache().await
             },
-            |()| "Cleared.".to_owned(),
+            |(), _| "Cleared.".to_owned(),
         );
     }
 
@@ -355,7 +373,7 @@ impl Settings {
                                     _ => error,
                                 })
                             },
-                            |found| imported(&found),
+                            |found, _| imported(&found),
                         );
                     }
                 }));
@@ -378,7 +396,7 @@ impl Settings {
                                 core.erase_videos().await;
                                 Ok(())
                             },
-                            |()| "Erased.".to_owned(),
+                            |(), _| "Erased.".to_owned(),
                         );
                     },
                     cx,
@@ -428,7 +446,7 @@ impl Settings {
                         this.work(
                             cx,
                             |core| async move { core.clear_history().await },
-                            |()| "Watch history cleared.".to_owned(),
+                            |(), _| "Watch history cleared.".to_owned(),
                         );
                     },
                     cx,

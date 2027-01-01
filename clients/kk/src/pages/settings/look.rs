@@ -226,11 +226,10 @@ impl Settings {
     }
 
     pub(super) fn usual_look(&mut self, cx: &mut Context<Self>) {
-        for setting in prefs::schema() {
-            if setting.id.starts_with("look.") {
-                prefs::set(cx, setting.id, None);
-            }
-        }
+        let all = prefs::schema().into_iter().map(|setting| setting.id);
+        let look = all.filter(|id| id.starts_with("look."));
+        let usual: Map<String, Value> = look.map(|id| (id.to_owned(), Value::Null)).collect();
+        prefs::set_all(cx, &Value::Object(usual));
     }
 
     /// Counts the presses of the mouse, wherever they go.
@@ -271,8 +270,8 @@ impl Settings {
         self.look.hsl = hsl;
         self.look.wrong = false;
         // A colour chosen is shown, not the one of the picture.
-        prefs::set(cx, prefs::ACCENT_AUTO, Some(json!(false)));
-        prefs::set(cx, prefs::ACCENT, Some(json!(rgb_of(hsl))));
+        let color = json!({ prefs::ACCENT_AUTO: false, prefs::ACCENT: rgb_of(hsl) });
+        prefs::set_all(cx, &color);
         cx.notify();
     }
 

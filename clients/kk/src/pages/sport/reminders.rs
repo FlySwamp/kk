@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use film_core::Core;
 use film_core::sport::SportEvent;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,8 @@ const CLIENT: &str = "kk";
 const KEY: &str = "reminders";
 /// How often the clock is looked at.
 const EVERY: Duration = Duration::from_secs(20);
+/// The window is there after this.
+const SOON: Duration = Duration::from_secs(2);
 /// Older than this when KK opens: too late to say it.
 const LATE: i64 = 10 * 60 * 1000;
 
@@ -30,19 +33,27 @@ impl Global for Reminders {}
 pub fn init(cx: &mut App) {
     let engine = engine(cx);
     let core = engine.core.clone();
-    let kept = engine.wait(async move { core.client_state(CLIENT, KEY).await });
-    // What cannot be read is only a lost reminder.
-    let kept = kept
-        .ok()
-        .and_then(|value| serde_json::from_value(value).ok());
-    cx.set_global(Reminders(kept.unwrap_or_default()));
+    put(engine.wait(async move { kept(&core).await }), cx);
     cx.spawn(async move |cx| {
+        cx.background_executor().timer(SOON).await;
         loop {
             cx.update(look);
             cx.background_executor().timer(EVERY).await;
         }
     })
     .detach();
+}
+
+/// What cannot be read is only a lost reminder.
+pub async fn kept(core: &Core) -> Vec<Reminder> {
+    let kept = core.client_state(CLIENT, KEY).await.ok();
+    kept.and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default()
+}
+
+/// Those of a backup take the place of the others.
+pub fn put(all: Vec<Reminder>, cx: &mut App) {
+    cx.set_global(Reminders(all));
 }
 
 /// Which ones to say now, and which ones stay.
@@ -55,7 +66,7 @@ fn due(all: &[Reminder], now: i64) -> (Vec<&Reminder>, Vec<Reminder>) {
 fn look(cx: &mut App) {
     let now = chrono::Utc::now().timestamp_millis();
     let all = &cx.global::<Reminders>().0;
-    if all.iter().all(|r| r.starts_at > now) {
+    if all.iter().all(|r| r.starts_at > now) || !shell::is_open(cx) {
         return;
     }
     let (said, kept) = due(all, now);

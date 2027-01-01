@@ -17,7 +17,7 @@ use utoipa::ToSchema;
 
 use crate::error::{Attempt, Code, Error, Result};
 use crate::network::client::{Call, headers_for, host_of, is_public};
-use crate::playback::people::{Place, Shared};
+use crate::playback::people::{Place, Shared, hash_of};
 use crate::playback::rank::{Device, Preferences, Previous, Reason, Wish, rank, refusal};
 use crate::playback::rank::{could_be_better, is_worse, still_fits};
 use crate::playback::relay::Window;
@@ -205,6 +205,8 @@ pub(crate) struct Found {
     link: Link,
     reasons: Vec<Reason>,
     failed: Vec<Attempt>,
+    /// The torrents tried with it.
+    rivals: Vec<String>,
 }
 
 impl Core {
@@ -249,7 +251,7 @@ impl Core {
             }
             found => found,
         }?;
-        self.leave_the_others(found.link.shared.as_ref());
+        self.leave_the_others(found.link.shared.as_ref(), &found.rivals);
         Ok(found)
     }
 
@@ -293,6 +295,7 @@ impl Core {
                         link,
                         reasons: vec![reason],
                         failed,
+                        rivals: Vec::new(),
                     });
                 }
                 Ok(Err(error)) => {
@@ -348,10 +351,12 @@ impl Core {
                     let (n, opened): (usize, Result<Link>) = done;
                     let error: Error = match opened {
                         Ok(link) => {
+                            let rivals = tries.iter().filter_map(|t| hash_of(&t.candidate));
+                            let rivals = rivals.map(str::to_owned).collect();
                             let better = tries.drain(..n).map(Try::failed);
                             failed.extend(better.collect::<Vec<_>>());
                             let Try { candidate, want, reasons, .. } = tries.swap_remove(0);
-                            return Ok(Found { candidate, want, link, reasons, failed });
+                            return Ok(Found { candidate, want, link, reasons, failed, rivals });
                         }
                         Err(error) => error,
                     };
@@ -724,6 +729,7 @@ impl Core {
             link,
             reasons,
             failed,
+            ..
         } = found;
         let id = random_id();
         let relayed = request.relay || must_relay(&candidate, &link);

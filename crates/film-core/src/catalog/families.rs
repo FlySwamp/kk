@@ -8,11 +8,12 @@ use std::time::Duration;
 use futures::{StreamExt, stream};
 use reqwest::header::{ACCEPT, HeaderValue, USER_AGENT};
 use serde::{Deserialize, Serialize};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 use url::Url;
 
 use crate::catalog::content::{Meta, Title};
 use crate::error::Result;
+use crate::events::Event;
 use crate::network::client::Call;
 use crate::storage::cache::{DAY, Keep, cache_key};
 use crate::{Core, now_ms};
@@ -28,7 +29,12 @@ const SAGAS: Keep = Keep {
 };
 const LIST: &str = "anime|list";
 /// The first time, a page waits this long for the list of anime. Then it shows what the addon says.
-const LIST_WAIT: Duration = Duration::from_secs(8);
+const LIST_WAIT: Duration = Duration::from_secs(2);
+/// It is several megabytes, and a slow network brings it for the next page.
+const LIST_COMES: Duration = Duration::from_secs(90);
+/// All the anime of a row together. Less than Home waits for a row: one that is always late would
+/// have Home made again for ever.
+const ROW_WAIT: Duration = Duration::from_secs(3);
 const PAGE_WAIT: Duration = Duration::from_secs(5);
 const AT_ONCE: usize = 10;
 /// Anything shorter is an extra of the DVD.
@@ -186,6 +192,19 @@ impl AnimeList {
             None => (&title.r#type, &title.id),
         }
     }
+
+    /// How many of these titles make `limit` different ones, seasons of one anime counting as one.
+    pub(crate) fn count_whole(&self, titles: &[Title], limit: usize) -> usize {
+        let mut seen = HashSet::new();
+        for (n, title) in titles.iter().enumerate() {
+            let key = self.whole(title);
+            if seen.len() == limit && !seen.contains(&key) {
+                return n;
+            }
+            seen.insert(key);
+        }
+        titles.len()
+    }
 }
 
 fn of_anime_site(id: &str) -> bool {
@@ -271,14 +290,26 @@ fn is_imdb(id: &str) -> bool {
 }
 
 impl Core {
-    async fn anime_list(&self) -> Result<Arc<AnimeList>> {
-        // Every page of the interface may hold an anime.
-        self.cached(LIST, ANIME, "/v1/home", async move |core| {
-            let call = Call::get(core.tuning.anime_list.clone());
-            let entries: Vec<Entry> = core.net.send(call).await?.ok()?.json()?;
-            Ok(AnimeList::from(entries))
-        })
-        .await
+    /// `None` when it does not come in time. It goes on coming, for the next page.
+    async fn anime_list(&self) -> Option<Arc<AnimeList>> {
+        let core = self.clone();
+        let list = tokio::spawn(async move {
+            let asked = Instant::now();
+            // Every page of the interface may hold an anime.
+            let list = core.cached(LIST, ANIME, "/v1/home", async move |core| {
+                let mut call = Call::get(core.tuning.anime_list.clone());
+                (call.limits.attempt, call.limits.total) = (LIST_COMES, LIST_COMES);
+                let entries: Vec<Entry> = core.net.send(call).await?.ok()?.json()?;
+                Ok(AnimeList::from(entries))
+            });
+            let list = list.await;
+            if list.is_ok() && asked.elapsed() > LIST_WAIT {
+                let path = "/v1/home".to_owned();
+                core.events.send(Event::ContentUpdated { path });
+            }
+            list
+        });
+        timeout(LIST_WAIT, list).await.ok()?.ok()?.ok()
     }
 
     /// Whether anime sites know this title, as far as the list already here tells: playing never waits
@@ -293,14 +324,19 @@ impl Core {
         if !titles.iter().any(|title| of_anime_site(&title.id)) {
             return None;
         }
-        timeout(LIST_WAIT, self.anime_list()).await.ok()?.ok()
+        self.anime_list().await
     }
 
     /// Each season of an anime becomes the anime itself, once, with all its seasons.
-    pub(crate) async fn gather_anime(&self, titles: Vec<Title>) -> Vec<Title> {
-        let Some(list) = self.families(&titles).await else {
+    pub(crate) async fn gather_anime(
+        &self,
+        list: Option<&AnimeList>,
+        titles: Vec<Title>,
+    ) -> Vec<Title> {
+        let Some(list) = list else {
             return titles;
         };
+        let until = Instant::now() + ROW_WAIT;
         let mut seen = HashSet::new();
         let whole = |title: &Title| {
             let (kind, id) = list.whole(title);
@@ -308,34 +344,17 @@ impl Core {
         };
         let kept = titles.into_iter().map(|title| (whole(&title), title));
         let kept: Vec<_> = kept.filter(|(key, _)| seen.insert(key.clone())).collect();
-        let list = &list;
         let reads = kept.into_iter().map(|((kind, id), title)| async move {
             // One that another addon already gave whole only misses its number of seasons.
             if !of_anime_site(&title.id) && !(kind == "series" && list.has(&id)) {
                 return title;
             }
-            match timeout(PAGE_WAIT, self.meta(&kind, &id)).await {
-                Ok(Ok(page)) if page.title.poster.is_some() => anime(&page),
+            match self.page_until(&kind, &id, until).await {
+                Some(page) if page.title.poster.is_some() => anime(&page),
                 _ => title,
             }
         });
         stream::iter(reads).buffered(AT_ONCE).collect().await
-    }
-
-    /// How many of these titles make `limit` different ones, seasons of one anime counting as one.
-    pub(crate) async fn count_whole(&self, titles: &[Title], limit: usize) -> usize {
-        let Some(list) = self.families(titles).await else {
-            return limit.min(titles.len());
-        };
-        let mut seen = HashSet::new();
-        for (n, title) in titles.iter().enumerate() {
-            let key = list.whole(title);
-            if seen.len() == limit && !seen.contains(&key) {
-                return n;
-            }
-            seen.insert(key);
-        }
-        titles.len()
     }
 
     /// The titles that go with this one, itself included: a trilogy, or the movies of an anime. `None`
@@ -344,7 +363,7 @@ impl Core {
         if !is_imdb(id) {
             return Ok(None);
         }
-        if let Ok(Ok(list)) = timeout(LIST_WAIT, self.anime_list()).await {
+        if let Some(list) = self.anime_list().await {
             let own = |(of, movies): &(&String, &Vec<String>)| {
                 of.as_str() == id || movies.iter().any(|movie| movie == id)
             };
@@ -415,8 +434,8 @@ impl Core {
     /// The pages of these titles, without the ones no addon knows and the short ones.
     pub async fn pages_of(&self, wanted: Vec<(String, String)>) -> Vec<Title> {
         let reads = wanted.into_iter().map(|(kind, id)| async move {
-            let page = timeout(PAGE_WAIT, self.meta(&kind, &id)).await;
-            page.ok()?.ok()
+            let until = Instant::now() + PAGE_WAIT;
+            self.page_until(&kind, &id, until).await
         });
         let pages: Vec<Option<Arc<Meta>>> = stream::iter(reads)
             .buffered(AT_ONCE)

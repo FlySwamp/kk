@@ -9,7 +9,8 @@ use std::fmt;
 use std::io::SeekFrom;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -45,6 +46,8 @@ use crate::{Core, lock};
 const FOLDER: &str = "torrents";
 /// Which parts of which torrents are there: known again at the next start.
 const MEMORY: &str = "torrents-kept";
+/// The people met before, and the door they knock at.
+const MET: &str = "people.json";
 /// To find who has the torrent and receive its first piece. Nuvio waits as long.
 const PATIENCE: Duration = Duration::from_secs(60);
 /// To look at a few parts of a video kept by an earlier run.
@@ -95,6 +98,37 @@ pub(crate) struct People {
     opened: Mutex<HashMap<Id20, SystemTime>>,
     /// The last one found to be the best.
     chosen: Mutex<Option<Id20>>,
+    /// Those being opened, each with a number of its own: the same one may be opened again.
+    opening: Mutex<HashMap<Id20, u64>>,
+}
+
+/// A torrent stays in `People::opening` as long as this lives.
+struct Opening<'a> {
+    people: &'a People,
+    hash: Id20,
+    number: u64,
+}
+
+impl<'a> Opening<'a> {
+    fn new(people: &'a People, hash: Id20) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        lock(&people.opening).insert(hash, number);
+        Self {
+            people,
+            hash,
+            number,
+        }
+    }
+}
+
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        let mut opening = lock(&self.people.opening);
+        if opening.get(&self.hash) == Some(&self.number) {
+            opening.remove(&self.hash);
+        }
+    }
 }
 
 impl fmt::Debug for People {
@@ -186,7 +220,7 @@ impl Core {
         let dht = || DhtSessionConfig {
             persistence: Some(DhtPersistenceConfig {
                 // Knowing people from the last time makes the first search quicker.
-                config_filename: Some(self.db.dir().join("people.json")),
+                config_filename: Some(self.db.dir().join(MET)),
                 ..DhtPersistenceConfig::default()
             }),
             ..DhtSessionConfig::default()
@@ -218,7 +252,14 @@ impl Core {
             runtime_worker_threads: Some(READERS),
             ..SessionOptions::default()
         };
-        let engine = match Engine::new_with_opts(folder.clone(), options()).await {
+        let mut engine = Engine::new_with_opts(folder.clone(), options()).await;
+        if let Err(error) = &engine {
+            // Another program may hold the door of the last time: a new one, before anything is lost.
+            tracing::warn!(%error, "the people met before are forgotten");
+            let _ = tokio::fs::remove_file(self.db.dir().join(MET)).await;
+            engine = Engine::new_with_opts(folder.clone(), options()).await;
+        }
+        let engine = match engine {
             Ok(engine) => engine,
             Err(error) => {
                 tracing::warn!(%error, "the videos kept cannot be read again");
@@ -250,8 +291,31 @@ impl Core {
     }
 
     async fn erase_kept(&self, folder: &Path) {
-        let _ = tokio::fs::remove_dir_all(folder).await;
+        for place in self.kept_folders(folder).await {
+            let _ = tokio::fs::remove_dir_all(place).await;
+        }
         let _ = tokio::fs::remove_dir_all(self.db.dir().join(MEMORY)).await;
+    }
+
+    /// The folder of each video kept: in this one, and where an earlier choice of disk left some.
+    async fn kept_folders(&self, folder: &Path) -> HashSet<PathBuf> {
+        let mut found = HashSet::new();
+        if let Ok(mut inside) = tokio::fs::read_dir(folder).await {
+            while let Ok(Some(entry)) = inside.next_entry().await {
+                found.insert(entry.path());
+            }
+        }
+        let list = self.db.dir().join(MEMORY).join("session.json");
+        let list = tokio::fs::read(list).await.unwrap_or_default();
+        let list: serde_json::Value = serde_json::from_slice(&list).unwrap_or_default();
+        let known = list["torrents"].as_object().into_iter().flatten();
+        found.extend(known.filter_map(|(_, one)| Some(one["output_folder"].as_str()?.into())));
+        // The user may keep something else in a folder of their own.
+        found.retain(|place| {
+            let name = place.file_name().and_then(|name| name.to_str());
+            name.is_some_and(|name| name.parse::<Id20>().is_ok())
+        });
+        found
     }
 
     /// What an earlier run kept: nobody watches it yet. What it left without a trace is erased.
@@ -319,17 +383,28 @@ impl Core {
 
     pub async fn kept_videos(&self) -> KeptVideos {
         let engine = self.people.engine.lock().await.clone();
-        let bytes = engine.map(|(_, engine)| {
-            engine.with_torrents(|all| all.map(|(_, torrent)| held_by(torrent)).sum())
-        });
-        KeptVideos {
-            folder: self.torrents_folder(),
-            bytes: bytes.unwrap_or(0),
-        }
+        let folder = self.torrents_folder();
+        let bytes = match engine {
+            Some((_, engine)) => {
+                engine.with_torrents(|all| all.map(|(_, torrent)| held_by(torrent)).sum())
+            }
+            // Not started: what an earlier run left.
+            None => {
+                let places = self.kept_folders(&folder).await;
+                let read = move || places.iter().map(|place| taken_by(place)).sum();
+                tokio::task::spawn_blocking(read).await.unwrap_or(0)
+            }
+        };
+        KeptVideos { folder, bytes }
     }
 
     /// Everything that nobody watches leaves the disk.
     pub async fn erase_videos(&self) {
+        let engine = self.people.engine.lock().await;
+        if engine.is_none() {
+            return self.erase_kept(&self.torrents_folder()).await;
+        }
+        drop(engine);
         self.tidy(u64::MAX, Duration::ZERO).await;
     }
 
@@ -339,6 +414,7 @@ impl Core {
             .hash
             .parse()
             .map_err(|_| Error::new(Code::SourceUnsupported, "not a torrent we can read"))?;
+        let _opening = Opening::new(&self.people, hash);
         let opened = timeout(PATIENCE, self.join(hash, torrent, want)).await;
         // Another source may have been quicker, and nobody will watch this one.
         self.tidy_soon(self.tuning.lease * 2);
@@ -478,6 +554,9 @@ impl Core {
         let AddTorrentResponse::ListOnly(listed) = listed.await.map_err(broken)? else {
             return Err(broken("it was already there"));
         };
+        if !stays_inside(&listed.info) {
+            return Err(broken("a file would be written somewhere else"));
+        }
         let (file, chosen) = choose(&files_of(&listed.info), want)?;
         self.tidy_torrents(chosen.size).await;
         if self.torrent_room() < chosen.size {
@@ -542,7 +621,7 @@ impl Core {
 
     /// Slows down when nothing is being watched. A playback sets its own pace.
     pub(crate) async fn rest(&self) {
-        if lock(&self.sessions).is_empty() {
+        if lock(&self.sessions).is_empty() && lock(&self.people.opening).is_empty() {
             self.pace(Some(RESTING)).await;
         }
     }
@@ -616,9 +695,11 @@ impl Core {
     }
 
     /// Several versions start together. Once one is chosen, the others would only take its share of
-    /// the network.
-    pub(crate) fn leave_the_others(&self, chosen: Option<&Shared>) {
+    /// the network. `rivals`: those tried with it. What is being opened for another video goes on.
+    pub(crate) fn leave_the_others(&self, chosen: Option<&Shared>, rivals: &[String]) {
         *lock(&self.people.chosen) = chosen.map(|shared| shared.torrent.info_hash());
+        let mut left: HashMap<Id20, u64> = lock(&self.people.opening).clone();
+        left.retain(|hash, _| rivals.contains(&hash.as_string()));
         let core = self.clone();
         tokio::spawn(async move {
             // Some are still being opened.
@@ -629,6 +710,9 @@ impl Core {
                 };
                 let mut needed = core.watched_torrents();
                 needed.extend(*lock(&core.people.chosen));
+                let opening = lock(&core.people.opening).clone();
+                let others = opening.iter().filter(|(hash, n)| left.get(hash) != Some(n));
+                needed.extend(others.map(|(hash, _)| *hash));
                 let others: Vec<_> = engine.with_torrents(|all| {
                     all.map(|(_, torrent)| torrent.clone())
                         .filter(|t| !needed.contains(&t.info_hash()) && !t.is_paused())
@@ -668,7 +752,8 @@ impl Core {
         let Some((_, engine)) = self.people.engine.lock().await.clone() else {
             return;
         };
-        let watched = self.watched_torrents();
+        let mut watched = self.watched_torrents();
+        watched.extend(lock(&self.people.opening).keys());
         let opened = lock(&self.people.opened).clone();
         let age = |torrent: &Arc<ManagedTorrent>| {
             let at = opened.get(&torrent.info_hash());
@@ -737,7 +822,7 @@ fn needed(size: u64, beat: &Beat) -> u32 {
     ((each_second * 2.) as u32).max(CALM)
 }
 
-fn hash_of(candidate: &Candidate) -> Option<&str> {
+pub(crate) fn hash_of(candidate: &Candidate) -> Option<&str> {
     match &candidate.target {
         Target::Torrent { hash, .. } => Some(hash),
         _ => None,
@@ -747,6 +832,19 @@ fn hash_of(candidate: &Candidate) -> Option<&str> {
 /// Bytes on the disk.
 fn held_by(torrent: &Arc<ManagedTorrent>) -> u64 {
     torrent.stats().file_progress.iter().sum()
+}
+
+/// The same, read from the disk. Files are as long as the whole video from the start: only what is
+/// written in them counts.
+fn taken_by(folder: &Path) -> u64 {
+    let inside = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let size = |path: PathBuf| match path.is_dir() {
+        true => taken_by(&path),
+        false => std::fs::File::open(path)
+            .and_then(|file| fs4::FileExt::allocated_size(&file))
+            .unwrap_or(0),
+    };
+    inside.map(|entry| size(entry.path())).sum()
 }
 
 fn too_large() -> Error {
@@ -775,6 +873,16 @@ fn files_of(info: &ValidatedTorrentMetaV1Info<ByteBufOwned>) -> Vec<DebridFile> 
     files
         .map(|(n, f)| file((n, f.filename.to_string(), f.len)))
         .collect()
+}
+
+/// Whether each file is written in the folder of the torrent: on Windows, `C:name` is elsewhere.
+fn stays_inside(info: &ValidatedTorrentMetaV1Info<ByteBufOwned>) -> bool {
+    let plain = |part: &str| {
+        let mut parts = Path::new(part).components();
+        matches!(parts.next(), Some(Component::Normal(_))) && parts.next().is_none()
+    };
+    let mut files = info.iter_file_details();
+    files.all(|file| file.filename.iter_components().all(|part| plain(&part)))
 }
 
 fn choose(files: &[DebridFile], want: &Want) -> Result<(usize, DebridFile)> {
@@ -1036,6 +1144,31 @@ mod tests {
         // 100 minutes: 1 GB is calm, 60 GB needs 10 MB each second.
         assert_eq!(needed(1_000_000_000, &beat(0, 0, playing)), CALM);
         assert_eq!(needed(60_000_000_000, &beat(0, 0, playing)), 20_000_000);
+    }
+
+    /// On Windows, `C:name` is in the current folder of that disk.
+    #[cfg(windows)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_writes_only_in_its_folder() {
+        let (_given, sharer, torrent) = share_a_season().await;
+        let known = sharer.get(TorrentIdOrHash::Hash(torrent.hash.parse().unwrap()));
+        let good = known.unwrap().with_metadata(|m| m.torrent_bytes.to_vec());
+        let good = good.unwrap();
+        let name = b"Show.S01E02";
+        let at = good.windows(name.len()).position(|part| part == name);
+        let mut bad = good.clone();
+        bad[at.unwrap() + 1] = b':';
+        for (bytes, inside) in [(good, true), (bad, false)] {
+            let options = AddTorrentOptions {
+                list_only: true,
+                ..AddTorrentOptions::default()
+            };
+            let listed = sharer.add_torrent(AddTorrent::from_bytes(bytes), Some(options));
+            let AddTorrentResponse::ListOnly(listed) = listed.await.unwrap() else {
+                panic!("only listed");
+            };
+            assert_eq!(stays_inside(&listed.info), inside);
+        }
     }
 
     #[test]
